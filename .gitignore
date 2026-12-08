@@ -15,3 +15,4 @@ playwright-report/
 test-results/
 storage/
 openapi.json
+apps/web/AGENTS.md

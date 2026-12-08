@@ -25,6 +25,7 @@ import {
   CITIES,
   DEPARTMENTS,
   FACILITIES,
+  LOCALITIES,
   PERMISSIONS,
   PROFESSIONAL_CATEGORIES,
   QUALIFICATIONS,
@@ -34,6 +35,7 @@ import {
   STATES,
   VERIFICATION_SOURCES,
 } from './seed-data/reference';
+import { GENERATED_INSTITUTIONS, generateProfessionals } from './seed-data/samples';
 
 config({ path: path.resolve(__dirname, '../../../.env'), quiet: true });
 
@@ -84,6 +86,18 @@ export async function seedReference(prisma: PrismaClient) {
       },
     });
     cities[c.slug] = row.id;
+  }
+
+  const localities: Ids = {};
+  for (const [citySlug, list] of Object.entries(LOCALITIES)) {
+    for (const l of list) {
+      const row = await prisma.locality.upsert({
+        where: { cityId_slug: { cityId: cities[citySlug]!, slug: l.slug } },
+        update: { name: l.name, postalCode: l.postalCode },
+        create: { cityId: cities[citySlug]!, name: l.name, slug: l.slug, postalCode: l.postalCode },
+      });
+      localities[`${citySlug}/${l.slug}`] = row.id;
+    }
   }
 
   const authorities: Ids = {};
@@ -220,6 +234,7 @@ export async function seedReference(prisma: PrismaClient) {
     countryId: country.id,
     states,
     cities,
+    localities,
     categories,
     authorities,
     qualifications,
@@ -237,6 +252,18 @@ type Reference = Awaited<ReturnType<typeof seedReference>>;
 export async function seedSamples(prisma: PrismaClient, ref: Reference) {
   const existing = await prisma.professional.count({ where: { isSample: true } });
   if (existing > 0) {
+    // Core sample set exists. Add the generated set if an older seed created only the core set.
+    const generated = await prisma.institution.findUnique({
+      where: { slug: GENERATED_INSTITUTIONS[0]!.slug },
+    });
+    const reviewer = await prisma.user.findUnique({
+      where: { email: 'sample.reviewer@example.test' },
+    });
+    if (!generated && reviewer) {
+      await seedGeneratedSamples(prisma, ref, reviewer.id, new Date());
+      console.log('Added the generated sample set.');
+      return;
+    }
     console.log(
       `Sample data already present (${existing} sample professionals); skipping. Use pnpm db:reset to rebuild.`,
     );
@@ -555,9 +582,175 @@ export async function seedSamples(prisma: PrismaClient, ref: Reference) {
     data: { verificationLabel: 'REGISTRATION_VERIFIED', lastVerifiedAt: now },
   });
 
+  await seedGeneratedSamples(prisma, ref, reviewer.id, now);
+
   console.log(
-    `Created sample data: 2 institutions (3 branches), ${people.length} professionals, 1 claim (${reference}).`,
+    `Created sample data: ${2 + GENERATED_INSTITUTIONS.length} institutions, ${people.length + generateProfessionals().length} professionals, 1 claim (${reference}).`,
   );
+}
+
+/** A larger generated [SAMPLE] set so directory pages have enough to show. */
+async function seedGeneratedSamples(
+  prisma: PrismaClient,
+  ref: Reference,
+  reviewerId: string,
+  now: Date,
+) {
+  const recordSource = {
+    dataSourceId: ref.sampleDataSourceId,
+    collectedAt: now,
+    sourceReference: 'seed:generated',
+  };
+  const institutionBranch: Record<string, { institutionId: string; branchId: string }> = {};
+
+  for (const [i, inst] of GENERATED_INSTITUTIONS.entries()) {
+    const cityRef = CITIES.find((c) => c.slug === inst.city)!;
+    const loc = LOCALITIES[inst.city]!.find((l) => l.slug === inst.locality)!;
+    const address = await prisma.address.create({
+      data: {
+        line1: `${SAMPLE_PREFIX} ${10 + i} Example Avenue`,
+        localityId: ref.localities[`${inst.city}/${loc.slug}`]!,
+        cityId: ref.cities[inst.city]!,
+        stateId: ref.states[cityRef.state]!,
+        countryId: ref.countryId,
+        postalCode: loc.postalCode,
+        latitude: cityRef.lat + loc.dLat,
+        longitude: cityRef.lng + loc.dLng,
+      },
+    });
+    const institution = await prisma.institution.create({
+      data: {
+        slug: inst.slug,
+        name: `${SAMPLE_PREFIX} ${inst.name}`,
+        type: inst.type,
+        about: 'Sample institution for local development. Not a real healthcare provider.',
+        isSample: true,
+        lastVerifiedAt: i % 2 === 0 ? now : null,
+        verificationLabel: i % 2 === 0 ? 'PARTIALLY_VERIFIED' : 'PROFILE_UNCLAIMED',
+        recordSources: { create: recordSource },
+      },
+    });
+    const branch = await prisma.institutionBranch.create({
+      data: {
+        institutionId: institution.id,
+        name: loc.name,
+        slug: loc.slug,
+        isMain: true,
+        addressId: address.id,
+        phone: inst.phone,
+        operatingHours:
+          inst.type === 'HOSPITAL'
+            ? { open24x7: true }
+            : { 'mon-sat': '09:00-20:00', sun: 'closed' },
+      },
+    });
+    institutionBranch[inst.slug] = { institutionId: institution.id, branchId: branch.id };
+    await prisma.institutionDepartment.createMany({
+      data: inst.departments.map((d) => ({
+        institutionId: institution.id,
+        departmentId: ref.departments[d]!,
+      })),
+    });
+    await prisma.institutionFacility.createMany({
+      data: inst.facilities.map((f) => ({
+        institutionId: institution.id,
+        facilityId: ref.facilities[f]!,
+      })),
+    });
+    if (i % 2 === 0) {
+      await prisma.verificationRecord.create({
+        data: {
+          branchId: branch.id,
+          sourceId: ref.sources.SAMPLE_SOURCE!,
+          sourceReference: 'seed:generated',
+          scope: ['name', 'address'],
+          result: 'CONFIRMED',
+          reviewerId,
+          checkedAt: now,
+          notes: `${SAMPLE_PREFIX} Not a real verification. Development data only.`,
+        },
+      });
+    }
+  }
+
+  for (const p of generateProfessionals()) {
+    const professional = await prisma.professional.create({
+      data: {
+        slug: p.slug,
+        fullName: `${SAMPLE_PREFIX} ${p.name}`,
+        professionalTitle: p.title,
+        categoryId: ref.categories[p.category]!,
+        about: 'Sample profile for local development. Not a real person.',
+        isSample: true,
+        verificationLabel:
+          p.state === 'VERIFIED'
+            ? 'REGISTRATION_VERIFIED'
+            : p.state === 'SUBMITTED'
+              ? 'INFORMATION_SUBMITTED'
+              : 'PROFILE_UNCLAIMED',
+        lastVerifiedAt: p.state === 'VERIFIED' ? now : null,
+        recordSources: { create: recordSource },
+      },
+    });
+    for (const q of p.qualifications) {
+      await prisma.professionalQualification.create({
+        data: {
+          professionalId: professional.id,
+          qualificationId: ref.qualifications[q.code]!,
+          completionYear: q.year,
+        },
+      });
+    }
+    await prisma.professionalSpecialty.create({
+      data: {
+        professionalId: professional.id,
+        specialtyId: ref.specialties[p.specialty]!,
+        isPrimary: true,
+      },
+    });
+    if (p.registration) {
+      const reg = await prisma.professionalRegistration.create({
+        data: {
+          professionalId: professional.id,
+          authorityId: ref.authorities[p.registration.authority]!,
+          registrationNumber: p.registration.number,
+          registrationNumberNormalized: normalizeRegistrationNumber(p.registration.number),
+          registrationYear: p.registration.year,
+          status: p.state === 'VERIFIED' ? 'ACTIVE' : 'UNKNOWN',
+          verifiedAt: p.state === 'VERIFIED' ? now : null,
+        },
+      });
+      if (p.state === 'VERIFIED') {
+        await prisma.verificationRecord.create({
+          data: {
+            registrationId: reg.id,
+            sourceId: ref.sources.SAMPLE_SOURCE!,
+            sourceReference: 'seed:generated',
+            scope: ['registration_number', 'name', 'authority'],
+            result: 'CONFIRMED',
+            reviewerId,
+            checkedAt: now,
+            notes: `${SAMPLE_PREFIX} Not a real verification. Development data only.`,
+          },
+        });
+      }
+    }
+    const link = p.institutionSlug ? institutionBranch[p.institutionSlug] : undefined;
+    if (link) {
+      await prisma.professionalInstitution.create({
+        data: {
+          professionalId: professional.id,
+          institutionId: link.institutionId,
+          branchId: link.branchId,
+          role: 'Consultant',
+          status: 'CONFIRMED',
+          isPrimary: true,
+          confirmedAt: now,
+          consultationHours: { 'mon-fri': '10:00-14:00', sat: '10:00-13:00' },
+        },
+      });
+    }
+  }
 }
 
 export function assertNotProduction(env = process.env) {

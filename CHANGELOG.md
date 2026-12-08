@@ -3,6 +3,15 @@
 All notable changes to DoctorDM 2.0 are recorded here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow milestones until the first release.
 
+## [Unreleased] — Milestone 1: public website
+
+### Added
+
+- Public website pages (PRD parts 4–6, 8, 9): homepage with search hero, specialties, cities, institutions, claim and trust sections; Find a Doctor, Hospitals and Clinics with filters (category, specialty, city, locality, department, verified only); doctor, hospital and clinic profiles showing what was verified, by which source and when; specialty, city and city + specialty pages; policy and information pages; 404 page.
+- Design system: brand tokens (deep teal, navy, coral), Inter and Plus Jakarta Sans, logo, sticky header with mobile menu, footer, `Card` and `Chip` components.
+- Neutral ordering note on every result list. Sample records show a visible "Sample" tag and a site-wide development notice.
+- Seed: localities for each city and a generated `[SAMPLE]` set (30 more professionals, 9 more institutions), added to existing databases without a reset.
+
 ## [Unreleased] — Milestone 0: environment and architecture
 
 ### Added

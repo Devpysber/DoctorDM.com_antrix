@@ -430,3 +430,40 @@ export const ROLES: Record<string, { name: string; permissions: readonly string[
     permissions: ['compliance.review', 'audit.read', 'claims.documents.read'],
   },
 };
+
+/** A few well-known localities per city, for the locality filter. Real place names, no records. */
+export const LOCALITIES: Record<
+  string,
+  readonly { name: string; slug: string; postalCode: string; dLat: number; dLng: number }[]
+> = {
+  mumbai: [
+    { name: 'Andheri', slug: 'andheri', postalCode: '400053', dLat: 0.043, dLng: -0.03 },
+    { name: 'Bandra', slug: 'bandra', postalCode: '400050', dLat: -0.017, dLng: -0.04 },
+    { name: 'Powai', slug: 'powai', postalCode: '400076', dLat: 0.044, dLng: 0.03 },
+  ],
+  pune: [
+    { name: 'Kothrud', slug: 'kothrud', postalCode: '411038', dLat: -0.013, dLng: -0.05 },
+    { name: 'Viman Nagar', slug: 'viman-nagar', postalCode: '411014', dLat: 0.047, dLng: 0.06 },
+  ],
+  bengaluru: [
+    { name: 'Indiranagar', slug: 'indiranagar', postalCode: '560038', dLat: 0.0, dLng: 0.045 },
+    { name: 'Jayanagar', slug: 'jayanagar', postalCode: '560041', dLat: -0.046, dLng: -0.01 },
+    { name: 'Whitefield', slug: 'whitefield', postalCode: '560066', dLat: -0.002, dLng: 0.155 },
+  ],
+  'new-delhi': [
+    { name: 'Saket', slug: 'saket', postalCode: '110017', dLat: -0.09, dLng: 0.0 },
+    { name: 'Dwarka', slug: 'dwarka', postalCode: '110075', dLat: -0.03, dLng: -0.17 },
+  ],
+  chennai: [
+    { name: 'Adyar', slug: 'adyar', postalCode: '600020', dLat: -0.076, dLng: 0.0 },
+    { name: 'T. Nagar', slug: 't-nagar', postalCode: '600017', dLat: -0.04, dLng: -0.04 },
+  ],
+  hyderabad: [
+    { name: 'Banjara Hills', slug: 'banjara-hills', postalCode: '500034', dLat: 0.03, dLng: -0.04 },
+    { name: 'Gachibowli', slug: 'gachibowli', postalCode: '500032', dLat: 0.055, dLng: -0.14 },
+  ],
+  kolkata: [
+    { name: 'Salt Lake', slug: 'salt-lake', postalCode: '700091', dLat: 0.01, dLng: 0.04 },
+    { name: 'Ballygunge', slug: 'ballygunge', postalCode: '700019', dLat: -0.044, dLng: 0.0 },
+  ],
+};
