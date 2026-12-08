@@ -89,6 +89,8 @@ enum InstitutionIdentifierScheme {
 enum AffiliationStatus {
   PROPOSED_BY_PROFESSIONAL
   PROPOSED_BY_INSTITUTION
+  /// Taken from an imported source (e.g. a practice listing); neither side has confirmed it yet.
+  FROM_SOURCE
   CONFIRMED
   ENDED
 }
@@ -236,6 +238,7 @@ model User {
   notifications      Notification[]
   settingsUpdated    SystemSetting[]
   verificationCodes  VerificationCode[]
+  importBatches      ImportBatch[]
 
   @@map("users")
 }
@@ -506,6 +509,7 @@ model Professional {
   duplicatesRight    DuplicateCandidate[]        @relation("DupRightProfessional")
   mergesSurvived     RecordMerge[]               @relation("MergeSurvivorProfessional")
   mergesAbsorbed     RecordMerge[]               @relation("MergeAbsorbedProfessional")
+  importRows         ImportRow[]
 
   @@index([categoryId])
   @@index([recordStatus, visibility])
@@ -1002,50 +1006,98 @@ enum ImportRowOutcome {
   MATCHED_EXISTING
   /// The row repeats an earlier row of the same batch.
   DUPLICATE_IN_BATCH
+  /// The row matched an existing unclaimed record and, because the staff member chose to update
+  /// existing listings, its non-empty values replaced the record's (old values in `previous`).
+  UPDATED_EXISTING
   /// The row was left out on purpose (see skip_reason).
   SKIPPED
   ERROR
 }
 
+enum ImportBatchStatus {
+  /// Uploaded through the admin wizard; staff are still mapping and previewing.
+  DRAFT
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum ImportChannel {
+  CLI
+  ADMIN_UPLOAD
+  GOOGLE_SHEET
+}
+
 /// One run of a bulk import of a source file. Staff-only: never served publicly.
 model ImportBatch {
-  id           String      @id @default(uuid()) @db.Uuid
-  dataSourceId String      @map("data_source_id") @db.Uuid
-  fileName     String      @map("file_name")
+  id            String            @id @default(uuid()) @db.Uuid
+  dataSourceId  String            @map("data_source_id") @db.Uuid
+  fileName      String            @map("file_name")
   /// SHA-256 of the file, so re-running the same file is detected.
-  fileSha256   String      @map("file_sha256") @db.Char(64)
-  dryRun       Boolean     @default(false) @map("dry_run")
-  rowCount     Int         @default(0) @map("row_count")
-  stats        Json?
-  importedBy   String?     @map("imported_by")
-  startedAt    DateTime    @default(now()) @map("started_at") @db.Timestamptz(6)
-  finishedAt   DateTime?   @map("finished_at") @db.Timestamptz(6)
-  dataSource   DataSource  @relation(fields: [dataSourceId], references: [id], onDelete: Restrict)
-  rows         ImportRow[]
+  fileSha256    String            @map("file_sha256") @db.Char(64)
+  dryRun        Boolean           @default(false) @map("dry_run")
+  rowCount      Int               @default(0) @map("row_count")
+  stats         Json?
+  importedBy    String?           @map("imported_by")
+  status        ImportBatchStatus @default(COMPLETED)
+  channel       ImportChannel     @default(CLI)
+  /// Admin wizard: source column → DoctorDM field.
+  mapping       Json?
+  /// Admin wizard: { publish, updateExisting, excludedCities }.
+  options       Json?
+  /// Where the staff member says the data came from (provenance, shown in import history).
+  sourceNote    String?           @map("source_note")
+  processedRows Int               @default(0) @map("processed_rows")
+  error         String?
+  createdById   String?           @map("created_by_id") @db.Uuid
+  startedAt     DateTime          @default(now()) @map("started_at") @db.Timestamptz(6)
+  finishedAt    DateTime?         @map("finished_at") @db.Timestamptz(6)
+  dataSource    DataSource        @relation(fields: [dataSourceId], references: [id], onDelete: Restrict)
+  createdBy     User?             @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  rows          ImportRow[]
+  upload        ImportUpload?
 
   @@index([fileSha256])
+  @@index([status, startedAt])
   @@map("import_batches")
+}
+
+/// The uploaded file of an admin import, kept only until the import finishes or is cancelled.
+model ImportUpload {
+  batchId     String      @id @map("batch_id") @db.Uuid
+  content     Bytes
+  contentType String      @map("content_type")
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  batch       ImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@map("import_uploads")
 }
 
 /// Every source row with its raw values, what it was normalised to and what happened to it.
 model ImportRow {
-  id            String           @id @default(uuid()) @db.Uuid
-  batchId       String           @map("batch_id") @db.Uuid
-  rowNumber     Int              @map("row_number")
+  id             String           @id @default(uuid()) @db.Uuid
+  batchId        String           @map("batch_id") @db.Uuid
+  rowNumber      Int              @map("row_number")
   /// The row exactly as read from the file (private: may hold contact emails).
-  raw           Json
-  normalized    Json?
-  externalRef   String?          @map("external_ref")
-  outcome       ImportRowOutcome
-  skipReason    String?          @map("skip_reason")
-  institutionId String?          @map("institution_id") @db.Uuid
-  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  batch         ImportBatch      @relation(fields: [batchId], references: [id], onDelete: Cascade)
-  institution   Institution?     @relation(fields: [institutionId], references: [id], onDelete: SetNull)
+  raw            Json
+  normalized     Json?
+  externalRef    String?          @map("external_ref")
+  outcome        ImportRowOutcome
+  skipReason     String?          @map("skip_reason")
+  institutionId  String?          @map("institution_id") @db.Uuid
+  professionalId String?          @map("professional_id") @db.Uuid
+  /// Field values before an UPDATED_EXISTING row changed them, so an update can be reversed.
+  previous       Json?
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  batch          ImportBatch      @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  institution    Institution?     @relation(fields: [institutionId], references: [id], onDelete: SetNull)
+  professional   Professional?    @relation(fields: [professionalId], references: [id], onDelete: SetNull)
 
   @@unique([batchId, rowNumber])
   @@index([externalRef])
   @@index([institutionId])
+  @@index([professionalId])
   @@map("import_rows")
 }
 

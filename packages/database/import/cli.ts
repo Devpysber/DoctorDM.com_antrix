@@ -64,6 +64,7 @@ function printSummary(reports: FileReport[]) {
     rows: 0,
     CREATED: 0,
     MATCHED_EXISTING: 0,
+    UPDATED_EXISTING: 0,
     DUPLICATE_IN_BATCH: 0,
     SKIPPED: 0,
     ERROR: 0,

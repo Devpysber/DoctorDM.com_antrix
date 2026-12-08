@@ -3,6 +3,21 @@
 All notable changes to DoctorDM 2.0 are recorded here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow milestones until the first release.
 
+## [Unreleased] — Admin listing import wizard
+
+### Added
+
+- Staff sidebar with a _Listings & claims_ section: All listings, Claims, Import listings, Import history. Staff pages use DoctorDM blue.
+- Import wizard at `/admin/imports/`: upload CSV/XLSX or sync a Google Sheet → analyze → column mapping → duplicates & cities → preview & confirm → progress. Sample CSV template, optional "update listings that already exist" (never touches claimed or owner-verified listings), city exclusions, required source note, stop and resume.
+- Doctors can be imported alongside clinics and hospitals: matched by registration number or name at the same practice, linked to their practice as `FROM_SOURCE`, registrations `UNKNOWN` and degrees `UNVERIFIED` until checked.
+- Import history with row-by-row outcomes, and an All listings page.
+- `listings.import` permission (Operations Manager); `/api/v1/admin/imports/*` and `/api/v1/admin/listings` endpoints. Migration `20261208201548_admin_import_wizard`.
+
+### Changed
+
+- The CLI importer and the wizard share one `ImportEngine`. `@doctordm/database` now builds `import/` too (`dist/src`, `dist/import`).
+- Public doctor profiles show `FROM_SOURCE` practice links, marked "not yet confirmed by the institution".
+
 ## [Unreleased] — Search visibility (SEO and AI search)
 
 ### Added

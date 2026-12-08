@@ -116,6 +116,15 @@ Every imported institution also gets a `record_sources` row (data source, listin
 `google-cid:…`, collection date); `record_sources (data_source_id, source_reference)` is indexed for matching.
 See `docs/data-import.md`.
 
+Admin import wizard (migration `20261208201548_admin_import_wizard`): `import_batches` gains `status`
+(`DRAFT`, `RUNNING`, `COMPLETED`, `FAILED`, `CANCELLED`), `channel` (`CLI`, `ADMIN_UPLOAD`, `GOOGLE_SHEET`), the
+staff-approved column `mapping`, `options` (publish, update existing, excluded cities), `source_note` (where the
+staff member says the data came from), `processed_rows`, `error` and `created_by_id`. `import_uploads` holds the
+uploaded file only until the import finishes or is cancelled. `import_rows` gains `professional_id` (doctors) and
+`previous` (field values before an `UPDATED_EXISTING` row changed them, so updates can be reversed); outcome
+`UPDATED_EXISTING` is new. `AffiliationStatus` gains `FROM_SOURCE`: a doctor-to-practice link taken from an
+imported row that neither side has confirmed (shown publicly as "not yet confirmed").
+
 ## System settings
 
 `system_settings` holds JSON values by key. `seo.integrations` holds the search integrations staff set on

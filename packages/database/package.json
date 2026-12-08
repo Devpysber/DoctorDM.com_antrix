@@ -3,8 +3,8 @@
   "version": "0.0.0",
   "private": true,
   "description": "Prisma schema, migrations, client and development seed for DoctorDM.",
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
   "scripts": {
     "generate": "prisma generate",
     "build": "prisma generate && tsc -p tsconfig.build.json",
@@ -22,6 +22,7 @@
     "test:reset": "tsx test/reset-test-db.ts"
   },
   "dependencies": {
+    "@doctordm/validation": "workspace:*",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "csv-parse": "^7.0.3",
@@ -31,7 +32,6 @@
   "devDependencies": {
     "@doctordm/config": "workspace:*",
     "@doctordm/shared": "workspace:*",
-    "@doctordm/validation": "workspace:*",
     "@types/node": "^24.0.0",
     "@types/pg": "^8.15.5",
     "dotenv": "^17.2.3",

@@ -521,3 +521,51 @@ export function nameSimilarity(a: string, b: string): number {
   for (const t of ta) if (tb.has(t)) shared++;
   return shared / (ta.size + tb.size - shared);
 }
+
+// ─────────────────────────────── Doctors ───────────────────────────────
+
+export interface NormalizedDoctor {
+  fullName: string;
+  nameKey: string;
+  /** Raw category text, qualification and council codes; the loader resolves them to records. */
+  categoryHint: string | null;
+  specialties: string[];
+  qualifications: string[];
+  registration: { council: string; number: string; year: number | null } | null;
+}
+
+export type DoctorSkipReason = 'NO_DOCTOR_NAME' | 'NOT_A_PERSON';
+
+/**
+ * A doctor's row: the name is cleaned the same way as listing names ("Dr. X | Best …" → "Dr. X")
+ * and must read like a person. Specialties, qualifications and the council are passed on as text
+ * for the loader to match against reference data; nothing unmatched is ever created.
+ */
+export function normalizeDoctor(raw: {
+  fullName: string;
+  category?: string;
+  specialties: string[];
+  qualifications: string[];
+  registrationCouncil?: string;
+  registrationNumber?: string;
+  registrationYear?: number;
+}): { ok: true; doctor: NormalizedDoctor } | { ok: false; reason: DoctorSkipReason } {
+  const name = cleanListingName(raw.fullName ?? '');
+  if (name.replace(/^dr\.?\s*/i, '').length < 3) return { ok: false, reason: 'NO_DOCTOR_NAME' };
+  if (/\b(clinic|hospital|centre|center|care|diagnostic|lab|pharmacy|nursing home)\b/i.test(name))
+    return { ok: false, reason: 'NOT_A_PERSON' };
+  const number = raw.registrationNumber?.trim();
+  const council = raw.registrationCouncil?.trim();
+  return {
+    ok: true,
+    doctor: {
+      fullName: name,
+      nameKey: nameKey(name),
+      categoryHint: raw.category?.trim() || null,
+      specialties: raw.specialties.map((s) => s.trim()).filter(Boolean),
+      qualifications: raw.qualifications.map((s) => s.trim()).filter(Boolean),
+      registration:
+        number && council ? { council, number, year: raw.registrationYear ?? null } : null,
+    },
+  };
+}
