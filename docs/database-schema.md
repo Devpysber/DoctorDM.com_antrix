@@ -61,7 +61,7 @@ In words:
   the reviewer and an optional expiry. Public labels are derived from these rows. `verification_events` is the
   append-only history of claim and verification status changes.
 
-## Tables by domain (45)
+## Tables by domain (52)
 
 | Domain                  | Tables                                                                                                                                                                                                                                |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -70,7 +70,7 @@ In words:
 | Professionals           | `professional_categories`, `professionals`, `registration_authorities`, `registration_authority_categories`, `professional_registrations`, `qualifications`, `professional_qualifications`, `specialties`, `professional_specialties` |
 | Institutions            | `institutions`, `institution_identifiers`, `institution_branches`, `departments`, `institution_departments`, `facilities`, `institution_facilities`, `professional_institutions`                                                      |
 | Claims and verification | `claims`, `claim_documents`, `verification_sources`, `verification_records`, `verification_events`, `profile_change_requests`, `information_reports`                                                                                  |
-| Provenance and quality  | `data_sources`, `record_sources`, `duplicate_candidates`, `record_merges`, `slug_redirects`                                                                                                                                           |
+| Provenance and quality  | `data_sources`, `record_sources`, `duplicate_candidates`, `record_merges`, `slug_redirects`, `import_batches`, `import_rows`                                                                                                          |
 | Governance              | `audit_logs`, `consent_records`, `privacy_requests`, `support_tickets`, `notifications`, `system_settings`                                                                                                                            |
 
 Deferred to later milestones: subscriptions and billing (no ranking effect, ever), content/articles, reviews.
@@ -105,6 +105,16 @@ These are hand-written in the first migration and covered by `packages/database/
 verification sources, roles, permissions) and a small set of **sample** records: names start with `[SAMPLE]`,
 `is_sample = true`, registration numbers start with `SAMPLE-`, and each is linked to the `SAMPLE` data source.
 Sample users use a non-hash password value and cannot log in. The seed refuses to run when `NODE_ENV=production`.
+
+## Bulk imports
+
+`import_batches` records one run of the listing importer per file (data source, file name, SHA-256, row count,
+outcome totals). `import_rows` keeps every source row: the raw values exactly as read (staff-only; may hold
+scraped contact emails), the normalised form, the outcome (`CREATED`, `MATCHED_EXISTING`, `DUPLICATE_IN_BATCH`,
+`SKIPPED`, `ERROR`), a skip reason and the institution it created or matched. Neither table is ever served publicly.
+Every imported institution also gets a `record_sources` row (data source, listing id such as
+`google-cid:…`, collection date); `record_sources (data_source_id, source_reference)` is indexed for matching.
+See `docs/data-import.md`.
 
 ## Changing the schema
 

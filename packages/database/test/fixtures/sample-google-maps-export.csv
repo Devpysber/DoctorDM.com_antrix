@@ -1,0 +1,8 @@
+Keyword,Location,Company name,Website,Phone,Email 1,Email 2,Email 3,Address,City,State,Pincode,Rating count,Review,Cid
+"Dentist Mumbai","400001","[SAMPLE] Import Test Dental Clinic | Best Dentist in Fort","https://import-test-dental.example.in/?utm_source=gmb","022 0000 0001","bootstrap@5.3.2","","","1 Test Lane, Fort, Mumbai, Maharashtra 400001","Mumbai","Maharashtra","400001","","Rated 4.9 out of 5,","1000000000000000001",
+"Dental Clinics","Mumbai","[SAMPLE] Import Test Dental Clinic","","022 0000 0001","","","","1 Test Lane, Fort, Mumbai, Maharashtra 400001","Mumbai","Maharashtra","400001","","Rated 4.9 out of 5,","9.99E+18",
+"Multi-specialty Hospitals","Pune","[SAMPLE] Import Test Hospital","https://import-test-hospital.example.in","020 0000 0002","","","","2 Test Road, Shivajinagar, Pune, Maharashtra 411005","Pune","Maharashtra","411005","","Rated 4.5 out of 5,","1000000000000000002",
+"Health Insurance Companies","Mumbai","[SAMPLE] Import Test Insurance","","022 0000 0003","","","","3 Test Road, Fort, Mumbai, Maharashtra 400001","Mumbai","Maharashtra","400001","","","1000000000000000003",
+"aesthetic clinic Dubai","Dubai","[SAMPLE] Import Test Dubai Clinic","","+971 4 000 0000","","","","Test Tower - Dubai - United Arab Emirates","Dubai","United Arab Emirates","","","","1000000000000000004",
+"Skin Clinic Mumbai","Mumbai","[SAMPLE] Import Test Skin Clinic","","","","","","4 Test Road, Andheri West, Maharashtra 400058","","","400058","","","1000000000000000005",
+"Skin Clinic Mumbai","Mumbai","[SAMPLE] Import Test Skin Clinic Andheri","","","","","","5 Test Road, Andheri West, Maharashtra 400058","","","400058","","","1000000000000000006",

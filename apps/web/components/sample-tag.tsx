@@ -13,8 +13,8 @@ export function SampleDataNotice() {
   return (
     <div className="border-b border-warning/40 bg-warning/10 text-center text-xs text-[oklch(0.4_0.08_70)]">
       <p className="mx-auto max-w-7xl px-4 py-1.5">
-        Development preview. Every listing shown is invented <strong>sample data</strong>, not a
-        real person or institution.
+        Development preview. Listings tagged <strong>Sample</strong> are invented test data. All
+        other listings come from public business listings and have not yet been checked by DoctorDM.
       </p>
     </div>
   );

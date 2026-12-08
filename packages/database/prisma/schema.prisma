@@ -677,6 +677,7 @@ model Institution {
   duplicatesRight     DuplicateCandidate[]      @relation("DupRightInstitution")
   mergesSurvived      RecordMerge[]             @relation("MergeSurvivorInstitution")
   mergesAbsorbed      RecordMerge[]             @relation("MergeAbsorbedInstitution")
+  importRows          ImportRow[]
 
   @@index([type])
   @@index([recordStatus, visibility])
@@ -994,15 +995,70 @@ model InformationReport {
 
 // ───────────────────── Provenance and data quality ─────────────────────
 
+enum ImportRowOutcome {
+  /// A new record was created from this row.
+  CREATED
+  /// The row matched a record that already existed; a source link was added.
+  MATCHED_EXISTING
+  /// The row repeats an earlier row of the same batch.
+  DUPLICATE_IN_BATCH
+  /// The row was left out on purpose (see skip_reason).
+  SKIPPED
+  ERROR
+}
+
+/// One run of a bulk import of a source file. Staff-only: never served publicly.
+model ImportBatch {
+  id           String      @id @default(uuid()) @db.Uuid
+  dataSourceId String      @map("data_source_id") @db.Uuid
+  fileName     String      @map("file_name")
+  /// SHA-256 of the file, so re-running the same file is detected.
+  fileSha256   String      @map("file_sha256") @db.Char(64)
+  dryRun       Boolean     @default(false) @map("dry_run")
+  rowCount     Int         @default(0) @map("row_count")
+  stats        Json?
+  importedBy   String?     @map("imported_by")
+  startedAt    DateTime    @default(now()) @map("started_at") @db.Timestamptz(6)
+  finishedAt   DateTime?   @map("finished_at") @db.Timestamptz(6)
+  dataSource   DataSource  @relation(fields: [dataSourceId], references: [id], onDelete: Restrict)
+  rows         ImportRow[]
+
+  @@index([fileSha256])
+  @@map("import_batches")
+}
+
+/// Every source row with its raw values, what it was normalised to and what happened to it.
+model ImportRow {
+  id            String           @id @default(uuid()) @db.Uuid
+  batchId       String           @map("batch_id") @db.Uuid
+  rowNumber     Int              @map("row_number")
+  /// The row exactly as read from the file (private: may hold contact emails).
+  raw           Json
+  normalized    Json?
+  externalRef   String?          @map("external_ref")
+  outcome       ImportRowOutcome
+  skipReason    String?          @map("skip_reason")
+  institutionId String?          @map("institution_id") @db.Uuid
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  batch         ImportBatch      @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  institution   Institution?     @relation(fields: [institutionId], references: [id], onDelete: SetNull)
+
+  @@unique([batchId, rowNumber])
+  @@index([externalRef])
+  @@index([institutionId])
+  @@map("import_rows")
+}
+
 model DataSource {
-  id           String         @id @default(uuid()) @db.Uuid
-  code         String         @unique
-  name         String
-  kind         SourceKind
-  url          String?
-  licenceNotes String?        @map("licence_notes")
-  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  records      RecordSource[]
+  id            String         @id @default(uuid()) @db.Uuid
+  code          String         @unique
+  name          String
+  kind          SourceKind
+  url           String?
+  licenceNotes  String?        @map("licence_notes")
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  records       RecordSource[]
+  importBatches ImportBatch[]
 
   @@map("data_sources")
 }
@@ -1022,6 +1078,7 @@ model RecordSource {
 
   @@index([professionalId])
   @@index([institutionId])
+  @@index([dataSourceId, sourceReference])
   @@map("record_sources")
 }
 
