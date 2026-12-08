@@ -18,7 +18,10 @@ DRAFT → SUBMITTED → PENDING_CONTACT_VERIFICATION → AWAITING_DOCUMENTS → 
 UNDER_REVIEW → APPROVED | REJECTED        APPROVED ⇄ SUSPENDED        any pre-decision state → WITHDRAWN
 ```
 
-1. Find own profile → "Claim this profile" (or "My profile is not listed" → new record proposal).
+1. Find own profile → "Claim this profile". Not listed → `/claim-profile/new/` (new-listing application): the
+   same steps below, plus category, specialty and qualifications. The new profile stays hidden until approved,
+   and a degree certificate is required as well. `/professionals/` explains the three steps (account, verify,
+   go live), modelled on the Practo doctor onboarding page but on the web with no app.
 2. Create account (email + password) and accept the declaration and privacy notice (timestamps stored on the claim).
 3. Verify email/mobile with a one-time code → `contact_verified_at`.
 4. Upload registration certificate and ID (PDF/JPEG/PNG, ≤ 10 MB, private storage, virus scan).
@@ -26,6 +29,9 @@ UNDER_REVIEW → APPROVED | REJECTED        APPROVED ⇄ SUSPENDED        any pr
 6. On `APPROVED`, in one transaction: create the `OWNER` access row, set `is_claimed`, re-derive the label,
    append `verification_events` and `audit_logs`. On `REJECTED`, the reason is recorded and the claimant is told.
 7. Documents are deleted after the retention period (`delete_after`).
+8. After approval the dashboard shows a "Get your profile ready for patients" checklist (title, introduction,
+   qualifications, practice location, hours). The doctor can also say they consult online (video, phone, chat)
+   and link their own booking page; DoctorDM never hosts, arranges or charges for consultations.
 
 ## 3. Institution claims a listing
 

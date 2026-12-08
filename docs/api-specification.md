@@ -23,30 +23,32 @@ The API is documented by OpenAPI generated from the code. This file states the c
 
 ## Endpoints
 
-| Method | Path                                 | Status        | Description                                            |
-| ------ | ------------------------------------ | ------------- | ------------------------------------------------------ |
-| GET    | `/api/v1/health`                     | Milestone 0 ✓ | Liveness: `{ status, service, version, time }`         |
-| GET    | `/api/v1/professionals`              | Milestone 1   | Neutral directory search                               |
-| GET    | `/api/v1/professionals/{slug}`       | Milestone 1   | Public profile with derived label and what was checked |
-| GET    | `/api/v1/institutions`, `/{slug}`    | Milestone 1   | Institution search and profile with branches           |
-| POST   | `/api/v1/claims`                     | Milestone 2   | Start a claim (returns `DDM-CLM-…` reference)          |
-| POST   | `/api/v1/claims/{id}/documents`      | Milestone 2   | Upload evidence to private storage                     |
-| POST   | `/api/v1/admin/claims/{id}/decision` | Milestone 3   | Staff decision through the state machine               |
+| Method | Path                                 | Status        | Description                                                                                                                                                   |
+| ------ | ------------------------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/v1/health`                     | Milestone 0 ✓ | Liveness: `{ status, service, version, time }`                                                                                                                |
+| GET    | `/api/v1/professionals`              | Milestone 1   | Neutral directory search                                                                                                                                      |
+| GET    | `/api/v1/professionals/{slug}`       | Milestone 1   | Public profile with derived label and what was checked                                                                                                        |
+| GET    | `/api/v1/institutions`, `/{slug}`    | Milestone 1   | Institution search and profile with branches                                                                                                                  |
+| POST   | `/api/v1/claims`                     | Milestone 2   | Start a claim (returns `DDM-CLM-…` reference)                                                                                                                 |
+| POST   | `/api/v1/claims/{id}/documents`      | Milestone 2   | Upload evidence to private storage                                                                                                                            |
+| POST   | `/api/v1/admin/claims/{id}/decision` | Milestone 3   | Staff decision through the state machine                                                                                                                      |
+| POST   | `/api/v1/claims/new-listing`         | Onboarding ✓  | Doctor not yet listed applies; creates a hidden profile and a claim on it (409 if the registration is already listed, or the account has an open application) |
 
 ### Professional dashboard (PRD part 11)
 
 All routes need a session and an active `professional_account_users` row for the profile (granted when a claim is approved); other users get 404. Writes reject cross-site `Origin`.
 
-| Method | Path                                                                 | Description                                                                 |
-| ------ | -------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| GET    | `/api/v1/me/professionals`                                           | Profiles the user manages                                                   |
-| GET    | `/api/v1/me/professionals/{id}`                                      | Overview: label, registration checks, qualifications, missing info, history |
-| GET    | `/api/v1/me/professionals/{id}/options?q=`                           | Qualifications for the profession; institutions matching `q`                |
-| PATCH  | `/api/v1/me/professionals/{id}/details`                              | Title and introduction; applied at once and recorded                        |
-| PUT    | `/api/v1/me/professionals/{id}/affiliations/{affiliationId}/hours`   | Consultation hours; applied at once and recorded                            |
-| POST   | `/api/v1/me/professionals/{id}/change-requests`                      | `NAME` (owner only), `QUALIFICATION_ADD` (owner only), `AFFILIATION_ADD`    |
-| POST   | `/api/v1/me/professionals/{id}/change-requests/{requestId}/withdraw` | Withdraw a pending request                                                  |
-| GET    | `/api/v1/admin/profile-changes?status=`                              | Staff queue (`profile_changes.review`)                                      |
-| POST   | `/api/v1/admin/profile-changes/{id}/decision`                        | `APPROVE` applies the change in the same transaction; `REJECT` needs a note |
+| Method | Path                                                                 | Description                                                                             |
+| ------ | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| GET    | `/api/v1/me/professionals`                                           | Profiles the user manages                                                               |
+| GET    | `/api/v1/me/professionals/{id}`                                      | Overview: label, registration checks, qualifications, missing info, history             |
+| GET    | `/api/v1/me/professionals/{id}/options?q=`                           | Qualifications for the profession; institutions matching `q`                            |
+| PATCH  | `/api/v1/me/professionals/{id}/details`                              | Title and introduction; applied at once and recorded                                    |
+| PUT    | `/api/v1/me/professionals/{id}/affiliations/{affiliationId}/hours`   | Consultation hours; applied at once and recorded                                        |
+| PUT    | `/api/v1/me/professionals/{id}/online-consultation`                  | `{ modes: VIDEO/PHONE/CHAT[], bookingUrl? }` (https only); applied at once and recorded |
+| POST   | `/api/v1/me/professionals/{id}/change-requests`                      | `NAME` (owner only), `QUALIFICATION_ADD` (owner only), `AFFILIATION_ADD`                |
+| POST   | `/api/v1/me/professionals/{id}/change-requests/{requestId}/withdraw` | Withdraw a pending request                                                              |
+| GET    | `/api/v1/admin/profile-changes?status=`                              | Staff queue (`profile_changes.review`)                                                  |
+| POST   | `/api/v1/admin/profile-changes/{id}/decision`                        | `APPROVE` applies the change in the same transaction; `REJECT` needs a note             |
 
 Every change, direct or reviewed, is a `profile_change_requests` row (old value, new value, requested by, reviewed by, status, dates, note) plus an `audit_logs` entry. Staff cannot decide their own requests.
