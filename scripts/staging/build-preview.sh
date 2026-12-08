@@ -59,6 +59,12 @@ cp scripts/staging/package.json "$WORK/.deps/"
 mkdir -p "$OUT/node_modules/@electric-sql"
 cp -a "$WORK/.deps/node_modules/@electric-sql/." "$OUT/node_modules/@electric-sql/"
 
+# The argon2 native addon cannot load on hosts with an old glibc (and cannot compile there),
+# so the staging API uses a WebAssembly stand-in with the same PHC hash format.
+rm -rf "$OUT/api/node_modules/argon2"
+cp -a scripts/staging/argon2-wasm "$OUT/api/node_modules/argon2"
+cp -a "$WORK/.deps/node_modules/hash-wasm" "$OUT/api/node_modules/hash-wasm"
+
 # Sample-data snapshot (migrations + development seed).
 mkdir -p "$OUT/data"
 cp scripts/staging/seed-snapshot.mjs "$OUT/"
