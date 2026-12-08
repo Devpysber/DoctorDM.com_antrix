@@ -183,6 +183,12 @@ enum NotificationChannel {
   IN_APP
 }
 
+enum CodePurpose {
+  EMAIL_VERIFICATION
+  CLAIM_CONTACT
+  PASSWORD_RESET
+}
+
 enum NotificationStatus {
   QUEUED
   SENT
@@ -195,6 +201,7 @@ model User {
   id              String     @id @default(uuid()) @db.Uuid
   /// Stored lower-cased; uniqueness is case-insensitive by construction.
   email           String     @unique
+  fullName        String?    @map("full_name")
   passwordHash    String     @map("password_hash")
   emailVerifiedAt DateTime?  @map("email_verified_at") @db.Timestamptz(6)
   mfaEnabled      Boolean    @default(false) @map("mfa_enabled")
@@ -228,6 +235,7 @@ model User {
   supportTickets     SupportTicket[]
   notifications      Notification[]
   settingsUpdated    SystemSetting[]
+  verificationCodes  VerificationCode[]
 
   @@map("users")
 }
@@ -1172,4 +1180,23 @@ model SystemSetting {
   updatedBy   User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
 
   @@map("system_settings")
+}
+
+/// One-time codes for email/contact verification and password reset. Only a hash of the code is stored.
+model VerificationCode {
+  id         String      @id @default(uuid()) @db.Uuid
+  userId     String      @map("user_id") @db.Uuid
+  purpose    CodePurpose
+  /// Where the code was sent, e.g. an email address. The claim id for CLAIM_CONTACT codes is in `subjectId`.
+  target     String
+  subjectId  String?     @map("subject_id") @db.Uuid
+  codeHash   String      @map("code_hash")
+  attempts   Int         @default(0)
+  expiresAt  DateTime    @map("expires_at") @db.Timestamptz(6)
+  consumedAt DateTime?   @map("consumed_at") @db.Timestamptz(6)
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@map("verification_codes")
 }

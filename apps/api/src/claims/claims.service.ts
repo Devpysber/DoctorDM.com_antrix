@@ -1,0 +1,600 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma, type ClaimDocumentType, type ClaimStatus } from '@doctordm/database';
+import {
+  canTransitionClaim,
+  deriveProfessionalLabel,
+  formatClaimReference,
+} from '@doctordm/shared';
+import {
+  CLAIM_DOCUMENT_MAX_BYTES,
+  type ClaimDecisionInput,
+  type StartProfessionalClaimInput,
+  normalizeRegistrationNumber,
+} from '@doctordm/validation';
+import { createHash } from 'node:crypto';
+import { AuditService } from '../audit/audit.service';
+import type { AuthContext } from '../auth/auth.types';
+import { CodesService } from '../auth/codes.service';
+import { MailService } from '../mail/mail.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { PrivateStorageService } from '../storage/private-storage.service';
+
+type Tx = Prisma.TransactionClient;
+
+/** Statuses in which the claimant may still add documents. */
+const DOCUMENT_STATUSES: ClaimStatus[] = ['AWAITING_DOCUMENTS', 'ADDITIONAL_INFORMATION_REQUIRED'];
+const MAX_DOCUMENTS = 8;
+const REQUIRED_DOCUMENTS: ClaimDocumentType[] = ['REGISTRATION_CERTIFICATE', 'GOVERNMENT_ID'];
+/** Registration checks are repeated yearly (PRD 6.4 "Verification Expired"). */
+const REVERIFY_AFTER_MS = 365 * 24 * 3_600_000;
+
+/** Detect the real file type from its first bytes; the browser-supplied MIME type is not trusted. */
+export function sniffMime(buf: Buffer): 'application/pdf' | 'image/jpeg' | 'image/png' | null {
+  if (buf.subarray(0, 5).toString('latin1') === '%PDF-') return 'application/pdf';
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
+  if (buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])))
+    return 'image/png';
+  return null;
+}
+
+const isUniqueViolation = (e: unknown) =>
+  e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002';
+
+@Injectable()
+export class ClaimsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly codes: CodesService,
+    private readonly mail: MailService,
+    private readonly audit: AuditService,
+    private readonly storage: PrivateStorageService,
+  ) {}
+
+  // ── Claimant ──────────────────────────────────────────────────────────────────
+
+  async startProfessionalClaim(auth: AuthContext, input: StartProfessionalClaimInput) {
+    if (!auth.emailVerified)
+      throw new ForbiddenException('Verify your account email before claiming a profile.');
+    const db = this.prisma.db;
+    const professional = await db.professional.findFirst({
+      where: { id: input.professionalId, recordStatus: 'ACTIVE', deletedAt: null },
+    });
+    if (!professional) throw new NotFoundException('Profile not found.');
+    if (professional.isClaimed) {
+      throw new ConflictException(
+        'This profile has already been claimed. Contact support if you believe this is wrong.',
+      );
+    }
+    const authority = await db.registrationAuthorityCategory.findUnique({
+      where: {
+        authorityId_categoryId: {
+          authorityId: input.registrationAuthorityId,
+          categoryId: professional.categoryId,
+        },
+      },
+    });
+    if (!authority)
+      throw new BadRequestException(
+        'This council does not register professionals of this category.',
+      );
+
+    try {
+      const claim = await db.$transaction(async (tx) => {
+        const [row] = await tx.$queryRaw<
+          { seq: bigint }[]
+        >`SELECT nextval('claim_reference_seq') AS seq`;
+        const created = await tx.claim.create({
+          data: {
+            reference: formatClaimReference(new Date().getUTCFullYear(), Number(row!.seq)),
+            type: 'PROFESSIONAL',
+            professionalId: professional.id,
+            claimantUserId: auth.userId,
+            status: 'DRAFT',
+            submittedFullName: input.fullName,
+            submittedEmail: input.email,
+            submittedMobile: input.mobile,
+            submittedCity: input.city,
+            registrationAuthorityId: input.registrationAuthorityId,
+            submittedRegistrationNumber: input.registrationNumber,
+            declarationAcceptedAt: new Date(),
+            privacyNoticeAcceptedAt: new Date(),
+          },
+        });
+        await this.transition(
+          tx,
+          created.id,
+          'SUBMITTED',
+          auth.userId,
+          'Claim submitted by claimant',
+        );
+        await this.transition(
+          tx,
+          created.id,
+          'PENDING_CONTACT_VERIFICATION',
+          null,
+          'Contact code sent',
+        );
+        await this.audit.log(
+          {
+            actorId: auth.userId,
+            action: 'claim.created',
+            entityType: 'claim',
+            entityId: created.id,
+          },
+          tx,
+        );
+        return created;
+      });
+      await this.sendContactCode(auth.userId, claim.id, claim.submittedEmail, claim.reference);
+      return this.getForClaimant(auth, claim.reference);
+    } catch (e) {
+      if (isUniqueViolation(e))
+        throw new ConflictException('You already have an open claim for this profile.');
+      throw e;
+    }
+  }
+
+  async resendContactCode(auth: AuthContext, reference: string) {
+    const claim = await this.ownClaim(auth, reference);
+    if (claim.status !== 'PENDING_CONTACT_VERIFICATION')
+      throw new BadRequestException('Contact details are already verified.');
+    await this.sendContactCode(auth.userId, claim.id, claim.submittedEmail, claim.reference);
+  }
+
+  async verifyContact(auth: AuthContext, reference: string, code: string) {
+    const claim = await this.ownClaim(auth, reference);
+    if (claim.status !== 'PENDING_CONTACT_VERIFICATION')
+      throw new BadRequestException('Contact details are already verified.');
+    await this.codes.consume({
+      userId: auth.userId,
+      purpose: 'CLAIM_CONTACT',
+      subjectId: claim.id,
+      code,
+    });
+    await this.prisma.db.$transaction(async (tx) => {
+      await tx.claim.update({ where: { id: claim.id }, data: { contactVerifiedAt: new Date() } });
+      await this.transition(
+        tx,
+        claim.id,
+        'AWAITING_DOCUMENTS',
+        auth.userId,
+        'Contact email verified',
+      );
+    });
+    return this.getForClaimant(auth, reference);
+  }
+
+  async addDocument(
+    auth: AuthContext,
+    reference: string,
+    documentType: ClaimDocumentType,
+    file: { buffer: Buffer; originalname: string; size: number } | undefined,
+  ) {
+    const claim = await this.ownClaim(auth, reference);
+    if (!DOCUMENT_STATUSES.includes(claim.status))
+      throw new BadRequestException('Documents cannot be added at this stage.');
+    if (!file || file.size === 0) throw new BadRequestException('Choose a file to upload.');
+    if (file.size > CLAIM_DOCUMENT_MAX_BYTES)
+      throw new BadRequestException('Files must be 10 MB or smaller.');
+    const mime = sniffMime(file.buffer);
+    if (!mime) throw new BadRequestException('Upload a PDF, JPEG or PNG file.');
+    const db = this.prisma.db;
+    if (
+      (await db.claimDocument.count({ where: { claimId: claim.id, deletedAt: null } })) >=
+      MAX_DOCUMENTS
+    ) {
+      throw new BadRequestException(`A claim can have at most ${MAX_DOCUMENTS} documents.`);
+    }
+    const storageKey = await this.storage.put(`claims/${claim.id}`, file.buffer);
+    const doc = await db.claimDocument.create({
+      data: {
+        claimId: claim.id,
+        documentType,
+        storageKey,
+        originalFilename: file.originalname.replace(/[^\w.\- ]/g, '_').slice(0, 120),
+        mimeType: mime,
+        sizeBytes: file.size,
+        sha256: createHash('sha256').update(file.buffer).digest('hex'),
+        uploadedById: auth.userId,
+        // Malware scanning is not connected yet; reviewers see PENDING until it is (PRD 7.8).
+        scanStatus: 'PENDING',
+      },
+    });
+    await this.audit.log({
+      actorId: auth.userId,
+      action: 'claim.document_uploaded',
+      entityType: 'claim',
+      entityId: claim.id,
+      after: { documentId: doc.id, documentType },
+    });
+    return {
+      id: doc.id,
+      documentType: doc.documentType,
+      originalFilename: doc.originalFilename,
+      sizeBytes: doc.sizeBytes,
+    };
+  }
+
+  async submitForReview(auth: AuthContext, reference: string) {
+    const claim = await this.ownClaim(auth, reference);
+    if (!DOCUMENT_STATUSES.includes(claim.status))
+      throw new BadRequestException('This claim cannot be submitted now.');
+    const types = new Set(
+      (
+        await this.prisma.db.claimDocument.findMany({
+          where: { claimId: claim.id, deletedAt: null },
+        })
+      ).map((d) => d.documentType),
+    );
+    const missing = REQUIRED_DOCUMENTS.filter((t) => !types.has(t));
+    if (missing.length)
+      throw new BadRequestException(`Upload these documents first: ${missing.join(', ')}.`);
+    await this.prisma.db.$transaction(async (tx) => {
+      await tx.claim.update({ where: { id: claim.id }, data: { submittedAt: new Date() } });
+      await this.transition(
+        tx,
+        claim.id,
+        'UNDER_REVIEW',
+        auth.userId,
+        'Documents submitted for review',
+      );
+      await this.refreshProfessionalLabel(tx, claim.professionalId);
+    });
+    await this.mail.send({
+      to: claim.submittedEmail,
+      subject: `Claim ${claim.reference} received`,
+      text: `We have received your claim ${claim.reference}. Our verification team will review it and email you.`,
+    });
+    return this.getForClaimant(auth, reference);
+  }
+
+  async withdraw(auth: AuthContext, reference: string) {
+    const claim = await this.ownClaim(auth, reference);
+    await this.prisma.db.$transaction(async (tx) => {
+      await this.transition(tx, claim.id, 'WITHDRAWN', auth.userId, 'Withdrawn by claimant');
+      await this.refreshProfessionalLabel(tx, claim.professionalId);
+    });
+    return this.getForClaimant(auth, reference);
+  }
+
+  async listForClaimant(auth: AuthContext) {
+    const claims = await this.prisma.db.claim.findMany({
+      where: { claimantUserId: auth.userId },
+      orderBy: { createdAt: 'desc' },
+      include: { professional: { select: { fullName: true, slug: true } } },
+    });
+    return claims.map((c) => ({
+      reference: c.reference,
+      status: c.status,
+      createdAt: c.createdAt,
+      professional: c.professional,
+    }));
+  }
+
+  async getForClaimant(auth: AuthContext, reference: string) {
+    const claim = await this.prisma.db.claim.findFirst({
+      where: { reference, claimantUserId: auth.userId },
+      include: {
+        professional: { select: { fullName: true, slug: true } },
+        registrationAuthority: { select: { name: true } },
+        documents: { where: { deletedAt: null }, orderBy: { createdAt: 'asc' } },
+        events: { orderBy: { createdAt: 'asc' } },
+      },
+    });
+    if (!claim) throw new NotFoundException('Claim not found.');
+    return {
+      reference: claim.reference,
+      status: claim.status,
+      professional: claim.professional,
+      submittedFullName: claim.submittedFullName,
+      submittedEmail: claim.submittedEmail,
+      registrationAuthority: claim.registrationAuthority?.name ?? null,
+      submittedRegistrationNumber: claim.submittedRegistrationNumber,
+      decisionReason: ['REJECTED', 'ADDITIONAL_INFORMATION_REQUIRED'].includes(claim.status)
+        ? claim.decisionReason
+        : null,
+      documents: claim.documents.map((d) => ({
+        id: d.id,
+        documentType: d.documentType,
+        originalFilename: d.originalFilename,
+        sizeBytes: d.sizeBytes,
+        uploadedAt: d.createdAt,
+      })),
+      history: claim.events.map((e) => ({ status: e.toStatus, at: e.createdAt })),
+      createdAt: claim.createdAt,
+    };
+  }
+
+  // ── Staff ─────────────────────────────────────────────────────────────────────
+
+  async listForReview(status?: ClaimStatus) {
+    const claims = await this.prisma.db.claim.findMany({
+      where: status
+        ? { status }
+        : { status: { in: ['UNDER_REVIEW', 'ADDITIONAL_INFORMATION_REQUIRED'] } },
+      orderBy: [{ submittedAt: 'asc' }, { createdAt: 'asc' }],
+      take: 200,
+      include: {
+        professional: {
+          select: { fullName: true, slug: true, category: { select: { name: true } } },
+        },
+        registrationAuthority: { select: { shortName: true } },
+        _count: { select: { documents: true } },
+      },
+    });
+    return claims.map((c) => ({
+      reference: c.reference,
+      status: c.status,
+      submittedFullName: c.submittedFullName,
+      professional: c.professional,
+      registrationAuthority: c.registrationAuthority?.shortName ?? null,
+      submittedRegistrationNumber: c.submittedRegistrationNumber,
+      documentCount: c._count.documents,
+      submittedAt: c.submittedAt,
+    }));
+  }
+
+  async getForReview(reference: string) {
+    const claim = await this.prisma.db.claim.findUnique({
+      where: { reference },
+      include: {
+        professional: {
+          include: {
+            category: true,
+            registrations: { include: { authority: true } },
+            qualifications: { include: { qualification: true } },
+          },
+        },
+        claimant: {
+          select: { email: true, fullName: true, emailVerifiedAt: true, createdAt: true },
+        },
+        registrationAuthority: true,
+        documents: { where: { deletedAt: null }, orderBy: { createdAt: 'asc' } },
+        events: { orderBy: { createdAt: 'asc' }, include: { actor: { select: { email: true } } } },
+      },
+    });
+    if (!claim) throw new NotFoundException('Claim not found.');
+    const { documents, ...rest } = claim;
+    return {
+      ...rest,
+      // Storage keys never leave the API.
+      documents: documents.map(({ storageKey: _key, ...d }) => d),
+    };
+  }
+
+  async openDocument(auth: AuthContext, reference: string, documentId: string) {
+    const doc = await this.prisma.db.claimDocument.findFirst({
+      where: { id: documentId, deletedAt: null, claim: { reference } },
+    });
+    if (!doc) throw new NotFoundException('Document not found.');
+    await this.audit.log({
+      actorId: auth.userId,
+      action: 'claim.document_viewed',
+      entityType: 'claim',
+      entityId: doc.claimId,
+      after: { documentId: doc.id },
+    });
+    return {
+      stream: this.storage.read(doc.storageKey),
+      mimeType: doc.mimeType,
+      filename: doc.originalFilename,
+    };
+  }
+
+  async decide(auth: AuthContext, reference: string, input: ClaimDecisionInput) {
+    const db = this.prisma.db;
+    const claim = await db.claim.findUnique({ where: { reference } });
+    if (!claim) throw new NotFoundException('Claim not found.');
+    if (claim.claimantUserId === auth.userId)
+      throw new ForbiddenException('You cannot review your own claim.');
+
+    const to: ClaimStatus = {
+      APPROVE: 'APPROVED',
+      REJECT: 'REJECTED',
+      REQUEST_INFORMATION: 'ADDITIONAL_INFORMATION_REQUIRED',
+      SUSPEND: 'SUSPENDED',
+    }[input.action] as ClaimStatus;
+    if (!canTransitionClaim(claim.status, to)) {
+      throw new BadRequestException(`A claim that is ${claim.status} cannot be moved to ${to}.`);
+    }
+
+    await db.$transaction(async (tx) => {
+      await tx.claim.update({
+        where: { id: claim.id },
+        data: { decidedAt: new Date(), decidedById: auth.userId, decisionReason: input.reason },
+      });
+      await this.transition(tx, claim.id, to, auth.userId, input.reason);
+      if (to === 'APPROVED') await this.approve(tx, auth, claim, input);
+      if (to === 'SUSPENDED' && claim.professionalId) {
+        await tx.professionalAccountUser.updateMany({
+          where: { grantedByClaimId: claim.id, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+        await tx.professional.update({
+          where: { id: claim.professionalId },
+          data: { isClaimed: false },
+        });
+      }
+      await this.refreshProfessionalLabel(tx, claim.professionalId);
+      await this.audit.log(
+        {
+          actorId: auth.userId,
+          action: `claim.${input.action.toLowerCase()}`,
+          entityType: 'claim',
+          entityId: claim.id,
+          before: { status: claim.status },
+          after: { status: to, reason: input.reason },
+        },
+        tx,
+      );
+    });
+
+    const message: Record<string, string> = {
+      APPROVED: `Your claim ${claim.reference} has been approved. You can now manage your DoctorDM profile.`,
+      REJECTED: `Your claim ${claim.reference} was not approved. Reason: ${input.reason}`,
+      ADDITIONAL_INFORMATION_REQUIRED: `We need more information for claim ${claim.reference}: ${input.reason}`,
+      SUSPENDED: `Access granted by claim ${claim.reference} has been suspended. Reason: ${input.reason}`,
+    };
+    await this.mail.send({
+      to: claim.submittedEmail,
+      subject: `Update on claim ${claim.reference}`,
+      text: message[to]!,
+    });
+    return this.getForReview(reference);
+  }
+
+  // ── Internals ─────────────────────────────────────────────────────────────────
+
+  /** Approval (PRD 7.3 step 14), inside the decision transaction. */
+  private async approve(
+    tx: Tx,
+    auth: AuthContext,
+    claim: Prisma.ClaimGetPayload<object>,
+    input: ClaimDecisionInput,
+  ) {
+    if (
+      !claim.professionalId ||
+      !claim.registrationAuthorityId ||
+      !claim.submittedRegistrationNumber
+    ) {
+      throw new BadRequestException('This claim has no registration details to verify.');
+    }
+    const source = await tx.verificationSource.findUnique({
+      where: { code: input.verification!.sourceCode },
+    });
+    if (!source) throw new BadRequestException('Unknown verification source.');
+
+    const normalized = normalizeRegistrationNumber(claim.submittedRegistrationNumber);
+    let registration = await tx.professionalRegistration.findUnique({
+      where: {
+        authorityId_registrationNumberNormalized: {
+          authorityId: claim.registrationAuthorityId,
+          registrationNumberNormalized: normalized,
+        },
+      },
+    });
+    if (registration && registration.professionalId !== claim.professionalId) {
+      throw new ConflictException(
+        'This registration number belongs to a different profile. Resolve the duplicate first.',
+      );
+    }
+    registration ??= await tx.professionalRegistration.create({
+      data: {
+        professionalId: claim.professionalId,
+        authorityId: claim.registrationAuthorityId,
+        registrationNumber: claim.submittedRegistrationNumber,
+        registrationNumberNormalized: normalized,
+      },
+    });
+    const now = new Date();
+    await tx.professionalRegistration.update({
+      where: { id: registration.id },
+      data: { status: 'ACTIVE', verifiedAt: now, lastReverifiedAt: now },
+    });
+    const record = await tx.verificationRecord.create({
+      data: {
+        registrationId: registration.id,
+        claimId: claim.id,
+        sourceId: source.id,
+        sourceReference: input.verification!.sourceReference,
+        scope: input.verification!.scope,
+        result: 'CONFIRMED',
+        reviewerId: auth.userId,
+        checkedAt: now,
+        expiresAt: new Date(now.getTime() + REVERIFY_AFTER_MS),
+        notes: input.reason,
+      },
+    });
+    await tx.verificationEvent.create({
+      data: {
+        verificationRecordId: record.id,
+        toStatus: 'CONFIRMED',
+        actorId: auth.userId,
+        reason: input.reason,
+      },
+    });
+    await tx.professionalAccountUser.create({
+      data: {
+        userId: claim.claimantUserId,
+        professionalId: claim.professionalId,
+        role: 'OWNER',
+        grantedByClaimId: claim.id,
+      },
+    });
+    await tx.professional.update({
+      where: { id: claim.professionalId },
+      data: { isClaimed: true, lastVerifiedAt: now, lastConfirmedAt: now },
+    });
+  }
+
+  /** Move a claim through the state machine (PRD 7.5) and log the change. */
+  private async transition(
+    tx: Tx,
+    claimId: string,
+    to: ClaimStatus,
+    actorId: string | null,
+    reason: string,
+  ) {
+    const claim = await tx.claim.findUniqueOrThrow({ where: { id: claimId } });
+    if (!canTransitionClaim(claim.status, to)) {
+      throw new BadRequestException(`A claim that is ${claim.status} cannot be moved to ${to}.`);
+    }
+    await tx.claim.update({ where: { id: claimId }, data: { status: to } });
+    await tx.verificationEvent.create({
+      data: { claimId, fromStatus: claim.status, toStatus: to, actorId, reason },
+    });
+  }
+
+  /** Public label is always derived (PRD 6.4), never set by hand. */
+  private async refreshProfessionalLabel(tx: Tx, professionalId: string | null) {
+    if (!professionalId) return;
+    const [professional, checks, underReview] = await Promise.all([
+      tx.professional.findUniqueOrThrow({ where: { id: professionalId } }),
+      tx.verificationRecord.findMany({ where: { registration: { professionalId } } }),
+      tx.claim.count({
+        where: {
+          professionalId,
+          status: { in: ['UNDER_REVIEW', 'ADDITIONAL_INFORMATION_REQUIRED'] },
+        },
+      }),
+    ]);
+    const label = deriveProfessionalLabel({
+      claimed: professional.isClaimed,
+      claimUnderReview: underReview > 0,
+      registrationChecks: checks.map((c) => ({ result: c.result, expiresAt: c.expiresAt })),
+      hasUnverifiedSubmittedInfo: false,
+    });
+    await tx.professional.update({
+      where: { id: professionalId },
+      data: { verificationLabel: label },
+    });
+  }
+
+  private async sendContactCode(userId: string, claimId: string, email: string, reference: string) {
+    const code = await this.codes.issue({
+      userId,
+      purpose: 'CLAIM_CONTACT',
+      target: email,
+      subjectId: claimId,
+    });
+    await this.mail.send({
+      to: email,
+      subject: `Verify your contact email for claim ${reference}`,
+      text: `Your DoctorDM code for claim ${reference} is ${code}. It expires in 10 minutes.`,
+    });
+  }
+
+  private async ownClaim(auth: AuthContext, reference: string) {
+    const claim = await this.prisma.db.claim.findFirst({
+      where: { reference, claimantUserId: auth.userId },
+    });
+    if (!claim) throw new NotFoundException('Claim not found.');
+    return claim;
+  }
+}

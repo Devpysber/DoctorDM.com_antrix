@@ -5,7 +5,8 @@ import { createPrismaClient } from '../src/client';
 import { seedReference, seedSamples } from '../prisma/seed';
 import { testDatabaseUrl } from './test-db';
 
-export default async function setup() {
+/** Apply migrations, empty every table and load reference + [SAMPLE] data into the test database. */
+export async function resetTestDatabase() {
   const url = testDatabaseUrl();
 
   execSync('pnpm exec prisma migrate deploy', {
@@ -34,3 +35,5 @@ export default async function setup() {
     await prisma.$disconnect();
   }
 }
+
+export default resetTestDatabase;

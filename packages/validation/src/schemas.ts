@@ -64,3 +64,67 @@ export type InstitutionClaimInput = z.infer<typeof institutionClaimSchema>;
 /** Allowed upload types for verification documents (PRD 7.8). */
 export const CLAIM_DOCUMENT_MIME_TYPES = ['application/pdf', 'image/jpeg', 'image/png'] as const;
 export const CLAIM_DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
+
+// ── Accounts (PRD 10.2) ─────────────────────────────────────────────────────────────
+
+/** 10+ characters; length matters more than character classes (NIST SP 800-63B). */
+export const passwordSchema = z
+  .string()
+  .min(10, 'Use at least 10 characters')
+  .max(128, 'Use at most 128 characters');
+
+export const registerSchema = z.object({
+  fullName: z.string().trim().min(2).max(200),
+  email: emailSchema,
+  password: passwordSchema,
+});
+export type RegisterInput = z.infer<typeof registerSchema>;
+
+export const loginSchema = z.object({
+  email: emailSchema,
+  password: z.string().min(1).max(128),
+});
+export type LoginInput = z.infer<typeof loginSchema>;
+
+export const oneTimeCodeSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'Enter the 6-digit code'),
+});
+
+// ── Claims (PRD 7) ───────────────────────────────────────────────────────────────────
+
+/** What the claimant sends to start a professional claim. Category and type come from the record. */
+export const startProfessionalClaimSchema = professionalClaimSchema.omit({
+  type: true,
+  categoryId: true,
+});
+export type StartProfessionalClaimInput = z.infer<typeof startProfessionalClaimSchema>;
+
+export const ClaimDecisionAction = {
+  APPROVE: 'APPROVE',
+  REJECT: 'REJECT',
+  REQUEST_INFORMATION: 'REQUEST_INFORMATION',
+  SUSPEND: 'SUSPEND',
+} as const;
+
+/** Staff decision on a claim (PRD 7.7). A reason is always required and is logged. */
+export const claimDecisionSchema = z
+  .object({
+    action: z.enum(['APPROVE', 'REJECT', 'REQUEST_INFORMATION', 'SUSPEND']),
+    reason: z.string().trim().min(5).max(2000),
+    /** Required on APPROVE: the register the reviewer checked, and what matched. */
+    verification: z
+      .object({
+        sourceCode: z.string().trim().min(2).max(40),
+        sourceReference: z.string().trim().max(500).optional(),
+        scope: z.array(z.enum(['registration_number', 'name', 'authority'])).min(1),
+      })
+      .optional(),
+  })
+  .refine((d) => d.action !== 'APPROVE' || d.verification, {
+    message: 'Record which register was checked before approving',
+    path: ['verification'],
+  });
+export type ClaimDecisionInput = z.infer<typeof claimDecisionSchema>;

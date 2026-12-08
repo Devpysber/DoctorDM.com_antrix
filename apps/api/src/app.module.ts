@@ -3,13 +3,27 @@ import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter';
+import { AuditModule } from './audit/audit.module';
+import { AuthModule } from './auth/auth.module';
+import { ClaimsModule } from './claims/claims.module';
 import { HealthModule } from './health/health.module';
+import { MailModule } from './mail/mail.module';
+import { PrismaModule } from './prisma/prisma.module';
 
 @Module({
   imports: [
     // Baseline rate limit; stricter per-route limits are added to auth and claims.
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
+    ThrottlerModule.forRoot({
+      throttlers: [{ ttl: 60_000, limit: 120 }],
+      // Integration tests make many requests from one address; limits are covered by unit config.
+      skipIf: () => process.env.NODE_ENV === 'test',
+    }),
+    PrismaModule,
+    AuditModule,
+    MailModule,
     HealthModule,
+    AuthModule,
+    ClaimsModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },
