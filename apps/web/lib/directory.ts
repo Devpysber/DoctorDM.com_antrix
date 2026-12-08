@@ -296,3 +296,18 @@ export async function directoryTotals() {
 export async function listDepartments() {
   return db.department.findMany({ orderBy: { name: 'asc' }, select: { name: true, slug: true } });
 }
+
+/** Councils that register professionals of a category (for the claim form). */
+export async function listAuthoritiesForCategory(categoryId: string) {
+  const rows = await db.registrationAuthorityCategory.findMany({
+    where: { categoryId },
+    include: { authority: { include: { state: true } } },
+  });
+  return rows
+    .map((r) => ({
+      id: r.authority.id,
+      name: r.authority.name,
+      state: r.authority.state?.name ?? null,
+    }))
+    .sort((a, b) => (a.state === null ? -1 : b.state === null ? 1 : a.name.localeCompare(b.name)));
+}

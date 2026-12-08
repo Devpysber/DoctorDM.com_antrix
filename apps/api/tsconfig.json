@@ -4,7 +4,9 @@
     "rootDir": ".",
     "outDir": "dist",
     "baseUrl": ".",
-    "types": ["node", "jest"]
+    "types": ["node", "jest"],
+    "declaration": false,
+    "declarationMap": false
   },
   "include": ["src", "test"]
 }

@@ -13,6 +13,8 @@ generated/
 .DS_Store
 playwright-report/
 test-results/
-storage/
+/storage/
+apps/*/storage/
 openapi.json
 apps/web/AGENTS.md
+.test-storage/

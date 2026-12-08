@@ -1,5 +1,6 @@
 import { INestApplication, VersioningType } from '@nestjs/common';
 import { DocumentBuilder, OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
+import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { cleanupOpenApiDoc } from 'nestjs-zod';
 import type { Env } from './common/config/env';
@@ -7,6 +8,7 @@ import type { Env } from './common/config/env';
 /** Shared app configuration used by main.ts, tests and the OpenAPI export. */
 export function configureApp(app: INestApplication, env: Env): void {
   app.use(helmet());
+  app.use(cookieParser());
   app.enableCors({ origin: env.WEB_ORIGIN, credentials: true });
   app.setGlobalPrefix('api');
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });

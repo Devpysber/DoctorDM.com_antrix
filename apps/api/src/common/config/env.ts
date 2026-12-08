@@ -9,6 +9,15 @@ const envSchema = z.object({
   API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   WEB_ORIGIN: z.url().default('http://localhost:3000'),
   DATABASE_URL: z.string().startsWith('postgresql://').optional(),
+  /** Sessions last this long; each login creates a new one. */
+  SESSION_TTL_HOURS: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(24 * 30)
+    .default(24 * 7),
+  /** Directory for private claim documents in development. Production uses private object storage. */
+  PRIVATE_STORAGE_DIR: z.string().default('./storage/private'),
   SWAGGER_ENABLED: z
     .enum(['true', 'false'])
     .default('true')
