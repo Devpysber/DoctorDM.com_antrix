@@ -11,7 +11,8 @@ point this at doctordm.com or any production system.**
   loaded from a snapshot taken after running the Prisma migrations and the development
   seed (`[SAMPLE]` records only). `server.mjs` exposes it on a private Unix socket over the Postgres
   wire protocol and sets `DATABASE_URL`, so the app code is unchanged.
-- The database is in memory: every restart resets it to the snapshot. Indexing is off
+- Without `DDM_DATA_DIR` the database is in memory: every restart resets it to the snapshot.
+  With it, the database is persistent (see below). Indexing is off
   (`NEXT_PUBLIC_ALLOW_INDEXING=false`) and the sample-data banner is shown.
 - The NestJS API runs in the same process with no port: `server.mjs` routes `/api/*` to it
   before Next.js sees the request (Swagger at `/api/docs`).
@@ -39,3 +40,37 @@ bash scripts/staging/build-preview.sh   # -> dist/staging-preview.zip
 
 Upload `dist/staging-preview.zip` as a Node.js archive deploy with app type `express`,
 entry file `server.mjs`, Node.js 22, root directory `.`. The host's `PORT` is honoured.
+
+## Persistent database (real listings)
+
+Set `DDM_DATA_DIR` on the host to an absolute path **outside** the deployed app, for example
+`/home/<user>/doctordm-data`. `server.mjs` then keeps the PGlite data directory there, so data
+survives restarts and redeploys (`persistent-db.mjs`):
+
+- **First start:** an empty data directory is created from `$DDM_DATA_DIR/initial.tar.gz`, or
+  from the file named by `DDM_INITIAL_DATA` (moved into the data directory, then deleted, so it
+  can be uploaded to a web-reachable folder such as `public_html`). Without either, the
+  database starts empty.
+- **Every start:** migrations in `app/migrations/` that the database has not had yet are applied
+  (tracked in `_ddm_migrations`), after a backup.
+- **Backups:** `$DDM_DATA_DIR/backups/`, before migrations and once a day; the last 7 are kept.
+  A backup is a PGlite data-directory tarball: rename it to `initial.tar.gz` in an empty data
+  directory to restore.
+- **One owner:** only the process holding `db.lock` opens the database. A second copy of the app
+  (the host starts the new version before stopping the old one) uses the owner's socket and takes
+  over when it exits. Claim documents go to `$DDM_DATA_DIR/storage/private/`.
+
+Build `initial.tar.gz` from the listing exports (not in Git) with:
+
+```bash
+mkdir -p /tmp/pgl && cp scripts/staging/package.json /tmp/pgl/ && (cd /tmp/pgl && npm install --omit=dev)
+cp scripts/staging/{build-listings-data,migrate,pglite-server}.mjs /tmp/pgl/
+node /tmp/pgl/build-listings-data.mjs "$PWD" initial.tar.gz <file.csv|file.xlsx> ...
+```
+
+It runs the migrations, loads reference data only (no `[SAMPLE]` records) and imports the files
+with `pnpm db:import`. PGlite is one Postgres session; `pglite-server.mjs` keeps parallel
+connections from interleaving inside a transaction or an extended-protocol exchange.
+
+This is a staging setup. Before doctordm.com launches, move the data to managed PostgreSQL
+(PostGIS + `pg_trgm`) with `pg_dump` from a backup.

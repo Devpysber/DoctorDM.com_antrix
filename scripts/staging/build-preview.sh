@@ -50,7 +50,10 @@ rm -rf "$OUT/api/node_modules/.bin" "$OUT/api/src" "$OUT/api/test"
 
 # Runtime: PGlite and the launcher. Installed in a scratch dir and copied in,
 # because npm would prune the traced Next.js modules.
-cp scripts/staging/package.json scripts/staging/server.mjs "$OUT/"
+cp scripts/staging/package.json scripts/staging/server.mjs scripts/staging/persistent-db.mjs \
+  scripts/staging/pglite-server.mjs scripts/staging/migrate.mjs "$OUT/"
+# Migrations, applied at start-up to a persistent database (DDM_DATA_DIR).
+cp -a packages/database/prisma/migrations "$OUT/migrations"
 cp scripts/staging/bundle-package.json "$BUNDLE/package.json"
 printf "import './app/server.mjs';\n" > "$BUNDLE/server.mjs"
 mkdir -p "$WORK/.deps"

@@ -3,20 +3,24 @@
  * DoctorDM staging preview entry point. NOT for production.
  *
  * Shared hosting has no PostgreSQL and runs one Node.js process per site, so this:
- * 1. starts an in-process PGlite (WASM Postgres with PostGIS and pg_trgm) from the
- *    sample-data snapshot built by seed-snapshot.mjs, on a private Unix socket;
+ * 1. starts an in-process PGlite (WASM Postgres with PostGIS and pg_trgm) on a private Unix
+ *    socket: persistent on disk when DDM_DATA_DIR is set (real listings), otherwise in memory
+ *    from the sample-data snapshot built by seed-snapshot.mjs;
  * 2. starts the NestJS API in the same process without a port, and routes /api/* to it;
  * 3. starts the Next.js standalone server for everything else.
- * The database lives in memory: every restart goes back to the snapshot.
+ * Without DDM_DATA_DIR every restart goes back to the sample snapshot.
  *
  * Optional environment (set on the host, never committed):
+ *   DDM_DATA_DIR  absolute path OUTSIDE the deployed app (redeploys replace the app folder) for
+ *     the persistent database, its backups and uploaded claim documents. On first start an
+ *     empty data directory is created from $DDM_DATA_DIR/initial.tar.gz when present
+ *     (build-listings-data.mjs). Pending migrations are applied at every start.
  *   STAGING_STAFF_EMAIL / STAGING_STAFF_PASSWORD  create a verification staff account at start,
  *     and protect /__staging/outbox/ (emails the app would have sent) with HTTP Basic auth.
  */
 import { PGlite } from '@electric-sql/pglite';
 import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { postgis } from '@electric-sql/pglite-postgis';
-import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 import fs from 'node:fs';
 import http from 'node:http';
 import { createRequire } from 'node:module';
@@ -24,29 +28,43 @@ import os from 'node:os';
 import path from 'node:path';
 import { timingSafeEqual } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { startPgliteSocket } from './pglite-server.mjs';
 
 // server.mjs is copied into the bundle next to the standalone apps/web/server.js and api/.
 const appRoot = path.dirname(fileURLToPath(import.meta.url));
 const apiRoot = path.join(appRoot, 'api');
 
 // ── 1. Database ─────────────────────────────────────────────────────────────────────
-const snapshot = fs.readFileSync(path.join(appRoot, 'data/doctordm-sample.tar.gz'));
-const db = await PGlite.create({
-  loadDataDir: new Blob([snapshot]),
-  extensions: { postgis, pg_trgm },
-});
-// A private Unix socket (mode 0700 directory), not a TCP port: on shared hosting
-// 127.0.0.1 ports are shared with other accounts on the same server.
-const socketDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ddm-pg-'));
-const dbServer = new PGLiteSocketServer({
-  db,
-  path: path.join(socketDir, '.s.PGSQL.5432'),
-  maxConnections: 20,
-});
-await dbServer.start();
-process.on('exit', () => fs.rmSync(socketDir, { recursive: true, force: true }));
+// With DDM_DATA_DIR set, the database lives on disk there and survives restarts and
+// redeploys (see persistent-db.mjs). Without it, an in-memory copy of the sample snapshot.
+const dataRoot = process.env.DDM_DATA_DIR?.trim();
+let socketDir;
+let openDatabase;
+if (dataRoot) {
+  const persistent = await import('./persistent-db.mjs');
+  const opened = persistent.preparePersistentDatabase({
+    dataRoot,
+    migrationsDir: path.join(appRoot, 'migrations'),
+  });
+  socketDir = opened.socketDir;
+  openDatabase = opened.open;
+  process.env.PRIVATE_STORAGE_DIR ??= path.join(dataRoot, 'storage/private');
+} else {
+  // A private Unix socket (mode 0700 directory), not a TCP port: on shared hosting
+  // 127.0.0.1 ports are shared with other accounts on the same server.
+  socketDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ddm-pg-'));
+  process.on('exit', () => fs.rmSync(socketDir, { recursive: true, force: true }));
+  openDatabase = async () => {
+    const snapshot = fs.readFileSync(path.join(appRoot, 'data/doctordm-sample.tar.gz'));
+    const db = await PGlite.create({
+      loadDataDir: new Blob([snapshot]),
+      extensions: { postgis, pg_trgm },
+    });
+    await startPgliteSocket(db, path.join(socketDir, '.s.PGSQL.5432'));
+    console.log('Preview database ready (sample snapshot, in memory)');
+  };
+}
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit(0));
-console.log('Preview database ready (unix socket)');
 
 process.env.DATABASE_URL = `postgresql://postgres:postgres@localhost/postgres?host=${socketDir}`;
 process.env.NODE_ENV = 'production';
@@ -193,7 +211,10 @@ http.createServer = function (...args) {
   return createServer.apply(this, args);
 };
 
+// Next.js listens first (the host expects that within a few seconds); the database and API
+// follow. DATABASE_URL already points at the socket, and Prisma connects on first query.
 await import(pathToFileURL(path.join(appRoot, 'apps/web/server.js')).href);
+await openDatabase();
 startApi().catch((err) => {
   apiFailed = true;
   console.error('API failed to start', err);
