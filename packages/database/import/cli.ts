@@ -2,8 +2,13 @@
 /**
  * Bulk import of business listing exports into the directory.
  *
- *   pnpm db:import -- [--dry-run] [--publish] [--force] [--collected-at YYYY-MM-DD]
+ *   pnpm db:import -- [--dry-run] [--hidden] [--force] [--collected-at YYYY-MM-DD]
  *                     [--report report.json] <file.csv|file.xlsx> ...
+ *
+ *   pnpm db:import -- --publish-imported     (make earlier hidden imports public)
+ *
+ * New records are PUBLIC by default (product-owner decision, 8 Dec 2026); --hidden keeps them
+ * out of the public site for staff review.
  *
  * Only Google Maps CSV and Bing Maps XLSX listing exports are accepted; any other file
  * (contact lists, ad leads, patient lists) is refused by its columns and never read further.
@@ -14,7 +19,7 @@ import { config } from 'dotenv';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createPrismaClient } from '../src/client';
-import { runImport, type FileReport } from './load';
+import { publishImported, runImport, type FileReport } from './load';
 
 config({ path: path.resolve(__dirname, '../../../.env'), quiet: true });
 
@@ -22,7 +27,8 @@ function parseArgs(argv: string[]) {
   const files: string[] = [];
   const opts = {
     dryRun: false,
-    publish: false,
+    publish: true,
+    publishImported: false,
     force: false,
     collectedAt: undefined as Date | undefined,
     report: undefined as string | undefined,
@@ -32,6 +38,8 @@ function parseArgs(argv: string[]) {
     if (a === '--') continue;
     else if (a === '--dry-run') opts.dryRun = true;
     else if (a === '--publish') opts.publish = true;
+    else if (a === '--hidden') opts.publish = false;
+    else if (a === '--publish-imported') opts.publishImported = true;
     else if (a === '--force') opts.force = true;
     else if (a === '--collected-at') {
       const d = new Date(argv[++i] ?? '');
@@ -42,7 +50,8 @@ function parseArgs(argv: string[]) {
     else if (a.startsWith('--')) throw new Error(`Unknown option ${a}`);
     else files.push(path.resolve(process.env.INIT_CWD ?? process.cwd(), a));
   }
-  if (!files.length) throw new Error('Give at least one .csv or .xlsx file to import.');
+  if (!files.length && !opts.publishImported)
+    throw new Error('Give at least one .csv or .xlsx file to import.');
   return { files, ...opts };
 }
 
@@ -83,6 +92,11 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   const prisma = createPrismaClient();
   try {
+    if (args.publishImported) {
+      const n = await publishImported(prisma);
+      console.log(`Published ${n} imported institutions that were hidden.`);
+      if (!args.files.length) return;
+    }
     const reports = await runImport(prisma, {
       ...args,
       importedBy: process.env.USER ?? process.env.USERNAME,
@@ -96,7 +110,7 @@ async function main() {
     if (args.dryRun) console.log('\nDry run: nothing was written to the database.');
     else if (!args.publish)
       console.log(
-        '\nNew records are HIDDEN until staff publish them (or re-run with --publish on a fresh database).',
+        '\nNew records are HIDDEN. Publish them later with: pnpm db:import -- --publish-imported',
       );
   } finally {
     await prisma.$disconnect();

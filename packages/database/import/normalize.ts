@@ -318,7 +318,7 @@ const NOT_HEALTHCARE_CATEGORY = [
   /clothing|boutique|bridal|formal wear|shopping|real estate|construction|contractor|developer|corporate office|stadium|education|home goods/i,
 ];
 const NOT_HEALTHCARE_NAME =
-  /\b(spa|salon|saloon|beauty parlou?r|unisex|nail (art|studio|bar)|tattoo|gym|fitness|yoga|massage)\b/i;
+  /\b(spa|salon|saloon|beauty parlou?r|unisex|nail (art|studio|bar)|tattoo|gym|fitness|yoga|massage|wellness|day ?care|pre-?school|play ?school|creche|child ?care|activity cent(re|er))\b/i;
 /** A name that clearly says it is a medical practice overrides the name filter above. */
 const MEDICAL_NAME = /\b(dr\.?|doctor|clinic|hospital|derma|dental|medical|health|surgeon|skin)\b/i;
 
@@ -362,7 +362,14 @@ export function cleanListingName(raw: string): string {
   if (firstSegment.length >= 3) name = firstSegment;
   // "Clinic Name - Best Dermatologist in Bandra" → drop the trailing advert after "- Best …".
   name = name.replace(/\s*[-–]\s*(best|top|no\.?\s?1|#1)\b.*$/i, '').trim();
-  return name.replace(/[\s,;:–—-]+$/, '').trim();
+  // "…Clinic, Mumbai's Best MD Physician, …" → drop the advert after a comma.
+  name = name.replace(/\s*,[^,]*\b(best|top|no\.?\s?1|#1)\b.*$/i, '').trim();
+  // Stray quotes and asterisks around the name ("'Skinfinitii", "*Dr. X*").
+  name = name.replace(/^['"*`~.\s]+/, '').replace(/['"*`~\s]+$/, '');
+  return name
+    .replace(/[\s,;:–—-]+$/, '')
+    .replace(/\*/g, '')
+    .trim();
 }
 
 export function looksLikeIndividual(name: string): boolean {

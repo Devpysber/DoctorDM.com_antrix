@@ -33,6 +33,16 @@ describe('cleanListingName', () => {
       cleanListingName('Inaysha Laser Skin Care Clinic—Rich and Famous Celebrity Clinic'),
     ).toBe('Inaysha Laser Skin Care Clinic');
   });
+  it('drops comma adverts and stray quotes or asterisks', () => {
+    expect(
+      cleanListingName(
+        "*Dr.Ankur Jain – Mumbai Sugar & Heart Clinic*, Mumbai's Best MD Physician,Cardio",
+      ),
+    ).toBe('Dr.Ankur Jain – Mumbai Sugar & Heart Clinic');
+    expect(cleanListingName("'Skinfinitii Aesthetic skin amd laser clinic")).toBe(
+      'Skinfinitii Aesthetic skin amd laser clinic',
+    );
+  });
   it('keeps ordinary names unchanged', () => {
     expect(cleanListingName('Dr Vrushni’s Women’s Care & Fertility Clinic')).toBe(
       'Dr Vrushni’s Women’s Care & Fertility Clinic',
@@ -97,6 +107,12 @@ describe('classify', () => {
     expect(classify('Hydrafacial clinic in 400001', 'Luxur Thai Spa')).toBeNull();
     expect(classify('Health Insurance Companies', 'Star Health')).toBeNull();
     expect(classify('Real estate', 'Nahar Group')).toBeNull();
+    // "Day-care Clinics" searches return children's day care centres too.
+    expect(classify('Day-care Clinics', 'Little Champs Day Care centre')).toBeNull();
+    expect(classify('Day-care Clinics', 'Shishoo Care Clinic and Vaccination Center')).toBe(
+      'CLINIC',
+    );
+    expect(classify('Home Healthcare Services', 'Mumbai Wellness Centre')).toBeNull();
     expect(classify('Skin clinic', 'Dr Pooja Skin Clinic')).toBe('CLINIC');
   });
   it('flags single-doctor listing names', () => {

@@ -20,11 +20,14 @@ patient lists hold private individuals' data and must never enter the directory 
 # See what would happen, write nothing
 pnpm db:import -- --dry-run --report import-report.json path/to/*.csv path/to/*.xlsx
 
-# Import (records are HIDDEN until staff publish them)
+# Import (records are PUBLIC; add --hidden to keep them for staff review)
 pnpm db:import -- --collected-at 2026-12-01 path/to/*.csv path/to/*.xlsx
+
+# Make records from earlier --hidden imports public
+pnpm db:import -- --publish-imported
 ```
 
-Options: `--publish` creates records as `PUBLIC`; `--force` re-runs a file whose exact contents were already
+Options: `--hidden` creates records as `HIDDEN` (the default is `PUBLIC`, the product owner's decision of 8 Dec 2026); `--force` re-runs a file whose exact contents were already
 imported; `--collected-at` sets the collection date (default: the file's modification time). The command
 refuses `NODE_ENV=production` unless `IMPORT_ALLOW_PRODUCTION=yes` is set, which needs the product owner's
 written approval (rule 8).
@@ -39,8 +42,8 @@ scraped from websites (not "official email, where authorised", PRD 6.2), social 
 
 **Skipped rows** (each recorded in `import_rows.skip_reason`):
 
-- `NOT_HEALTHCARE`: insurers, equipment suppliers, pharma brands, wellness centres, spas and salons, and
-  non-health businesses (Bing category or Google search keyword, plus a name check).
+- `NOT_HEALTHCARE`: insurers, equipment suppliers, pharma brands, wellness centres, spas and salons,
+  children's day care and play schools ("Day-care Clinics" searches return them), and non-health businesses (Bing category or Google search keyword, plus a name check).
 - `OUTSIDE_INDIA`: DoctorDM is India-first.
 - `NO_POSTAL_CODE`, `NO_CITY`, `NO_STATE`: an address the importer cannot place reliably. It never guesses.
 
@@ -71,7 +74,7 @@ details are confirmed, for example through a claim.
 ## Before publishing imported records
 
 The data sources' `licence_notes` record that these are third-party extractions of map listings. Google's
-Maps terms restrict copying Maps content, so legal review is needed before these records are made public.
+Maps terms restrict copying Maps content, so legal review is recommended. The product owner chose on 8 Dec 2026 to publish imported records.
 Owners confirm and correct details through the claim flow. Showing a "View on Google Maps" link built from
 the stored listing id is a compliant way to point visitors to ratings and reviews without copying them.
 

@@ -4,7 +4,7 @@
  */
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { runImport } from '../import/load';
+import { publishImported, runImport } from '../import/load';
 import { createPrismaClient } from '../src/client';
 import { testDatabaseUrl } from './test-db';
 
@@ -87,6 +87,17 @@ describe('listing import', () => {
     });
     expect(pending).toHaveLength(1);
     expect(pending[0]!.decision).toBe('PENDING');
+  });
+
+  it('publishes hidden imported records on request, and nothing else', async () => {
+    const samplesBefore = await prisma.institution.count({
+      where: { isSample: true, visibility: 'PUBLIC' },
+    });
+    await publishImported(prisma);
+    expect(await prisma.institution.count({ where: { ...SAMPLE, visibility: 'HIDDEN' } })).toBe(0);
+    expect(
+      await prisma.institution.count({ where: { isSample: true, visibility: 'PUBLIC' } }),
+    ).toBe(samplesBefore);
   });
 
   it('refuses to re-import the same file and matches everything when forced', async () => {

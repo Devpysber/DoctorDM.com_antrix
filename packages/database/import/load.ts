@@ -8,7 +8,8 @@
  *   the listing id and the collection date. Every source row, kept or not, gets an `import_rows`
  *   row with the raw values and the outcome, so any decision can be audited and reversed.
  * - Ratings, review counts, photos and scraped emails are never written to public tables.
- * - Records are created HIDDEN unless `publish` is set, so staff can review them first.
+ * - Records are created PUBLIC unless `publish` is false (CLI `--hidden`), in which case staff
+ *   publish them later with `publishImported`.
  * - A claimed record is never edited by an import; it only gains a source link.
  * - Duplicates: exact listing id, then phone, website domain or name within the same PIN code.
  *   Near-identical names in the same PIN code are created but queued in
@@ -534,4 +535,22 @@ async function linkExisting(
       });
     }
   });
+}
+
+/**
+ * Makes every hidden institution that an import created public. Records hidden for any other
+ * reason (not created by an import, merged, deleted or sample) are left alone.
+ */
+export async function publishImported(prisma: PrismaClient): Promise<number> {
+  const { count } = await prisma.institution.updateMany({
+    where: {
+      visibility: 'HIDDEN',
+      isSample: false,
+      deletedAt: null,
+      recordStatus: 'ACTIVE',
+      importRows: { some: { outcome: 'CREATED', batch: { dryRun: false } } },
+    },
+    data: { visibility: 'PUBLIC' },
+  });
+  return count;
 }
