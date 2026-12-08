@@ -4,7 +4,9 @@
   "type": "module",
   "description": "DoctorDM 2.0 staging preview bundle. Sample data only. Not for production.",
   "main": "server.mjs",
-  "engines": { "node": ">=22.12" },
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
     "build": "echo 'Prebuilt bundle: nothing to build'",
     "start": "node server.mjs"
