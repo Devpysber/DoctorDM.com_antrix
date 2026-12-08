@@ -36,7 +36,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
         statusCode: HttpStatus.BAD_REQUEST,
         error: 'Bad Request',
         message: 'Validation failed',
-        details: exception.getZodError(),
+        // Zod 4 errors keep `issues` non-enumerable, so serialise them explicitly; the web forms
+        // read details.issues to show each field's message.
+        details: {
+          issues: (
+            exception.getZodError() as { issues: { path: PropertyKey[]; message: string }[] }
+          ).issues.map((i) => ({ path: i.path.map(String), message: i.message })),
+        },
       };
     }
     if (exception instanceof HttpException) {

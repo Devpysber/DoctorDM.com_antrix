@@ -380,12 +380,14 @@ export const PERMISSIONS = [
   ['verification.record', 'Record verification checks'],
   ['profile_changes.review', 'Approve or reject profile change requests'],
   ['duplicates.merge', 'Merge duplicate records'],
+  ['listings.import', 'Import directory listings from files and Google Sheets'],
   ['content.write', 'Create and edit health resources'],
   ['support.handle', 'Handle support tickets'],
   ['finance.read', 'View subscriptions and payments'],
   ['compliance.review', 'Review compliance and privacy requests'],
   ['audit.read', 'View audit logs'],
   ['users.manage_roles', 'Grant and revoke staff roles (never their own)'],
+  ['settings.manage', 'Manage site integrations (search consoles, analytics, IndexNow)'],
 ] as const;
 
 export const ROLES: Record<string, { name: string; permissions: readonly string[] | 'ALL' }> = {
@@ -398,6 +400,7 @@ export const ROLES: Record<string, { name: string; permissions: readonly string[
       'institutions.write',
       'profile_changes.review',
       'duplicates.merge',
+      'listings.import',
       'audit.read',
     ],
   },

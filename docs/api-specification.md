@@ -32,6 +32,9 @@ The API is documented by OpenAPI generated from the code. This file states the c
 | POST   | `/api/v1/claims`                     | Milestone 2   | Start a claim (returns `DDM-CLM-…` reference)                                                                                                                 |
 | POST   | `/api/v1/claims/{id}/documents`      | Milestone 2   | Upload evidence to private storage                                                                                                                            |
 | POST   | `/api/v1/admin/claims/{id}/decision` | Milestone 3   | Staff decision through the state machine                                                                                                                      |
+| GET    | `/api/v1/admin/seo/settings`         | SEO ✓         | Search integrations and IndexNow status (`settings.manage`)                                                                                                   |
+| PUT    | `/api/v1/admin/seo/settings`         | SEO ✓         | Save search integrations; audited (`settings.manage`)                                                                                                         |
+| POST   | `/api/v1/admin/seo/indexnow`         | SEO ✓         | Submit given URLs, or all changed profiles, to IndexNow                                                                                                       |
 | POST   | `/api/v1/claims/new-listing`         | Onboarding ✓  | Doctor not yet listed applies; creates a hidden profile and a claim on it (409 if the registration is already listed, or the account has an open application) |
 
 ### Professional dashboard (PRD part 11)

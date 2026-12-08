@@ -1,7 +1,13 @@
 import { Button, Card } from '@doctordm/ui';
 import {
+  ArrowRight,
   BadgeCheck,
+  Building,
   Building2,
+  Hospital,
+  Navigation,
+  Search,
+  Stethoscope,
   ClipboardCheck,
   FileSearch,
   HeartHandshake,
@@ -30,6 +36,71 @@ const FEATURED_SPECIALTIES = [
   'physiotherapy',
 ];
 
+/** Quick-pick tiles under the hero search. */
+const SERVICES = [
+  {
+    href: '/find-a-doctor/',
+    title: 'Find a doctor',
+    text: 'By name, specialty or area',
+    icon: Stethoscope,
+    tone: 'bg-primary-soft text-primary',
+  },
+  {
+    href: '/clinics/',
+    title: 'Clinics',
+    text: 'Clinics, dental and diagnostic centres',
+    icon: Building,
+    tone: 'bg-sky-100 text-sky-700',
+  },
+  {
+    href: '/hospitals/',
+    title: 'Hospitals',
+    text: 'Departments and facilities',
+    icon: Hospital,
+    tone: 'bg-indigo-100 text-indigo-700',
+  },
+  {
+    href: '/claim-profile/',
+    title: 'Claim your profile',
+    text: 'For doctors and professionals',
+    icon: BadgeCheck,
+    tone: 'bg-orange-100 text-orange-700',
+  },
+];
+
+/**
+ * Plain-language concerns mapped to the specialty that usually helps. Navigation only: no
+ * symptom checking, diagnosis or consultation (DoctorDM is not a telemedicine product).
+ */
+const CONCERNS = [
+  { label: 'Tooth pain or braces', who: 'Dentists, orthodontists', specialty: 'general-dentistry' },
+  { label: 'Skin, hair or acne', who: 'Dermatologists', specialty: 'dermatology' },
+  { label: 'Child health', who: 'Paediatricians', specialty: 'paediatrics' },
+  { label: 'Pregnancy and periods', who: 'Gynaecologists', specialty: 'obstetrics-gynaecology' },
+  { label: 'Joint or back pain', who: 'Orthopaedic specialists', specialty: 'orthopaedics' },
+  { label: 'Anxiety or low mood', who: 'Psychiatrists', specialty: 'psychiatry' },
+  { label: 'Eye problems', who: 'Ophthalmologists', specialty: 'ophthalmology' },
+  { label: 'Fever, cold or check-up', who: 'General physicians', specialty: 'general-medicine' },
+];
+
+const STEPS = [
+  {
+    icon: Search,
+    title: 'Search near you',
+    text: 'Look up a professional, a specialty, a clinic or a hospital in your city and locality.',
+  },
+  {
+    icon: ShieldCheck,
+    title: 'Check what is verified',
+    text: 'Each profile shows qualifications and registration, and says exactly what DoctorDM checked and when.',
+  },
+  {
+    icon: Navigation,
+    title: 'Contact or visit',
+    text: 'Get the practice address, hours, directions and phone number. DoctorDM never charges for referrals.',
+  },
+];
+
 export default async function HomePage() {
   const [cities, specialties, institutions, totals] = await Promise.all([
     listCities(),
@@ -44,37 +115,81 @@ export default async function HomePage() {
 
   return (
     <>
-      {/* Section 2 — Hero */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-primary-soft via-primary-soft/60 to-background">
+      {/* Section 2 — Hero: search first */}
+      <section className="relative isolate overflow-hidden bg-gradient-to-b from-primary-soft via-primary-soft/50 to-background">
         <div
           aria-hidden="true"
-          className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-primary/10 blur-3xl"
+          className="absolute -right-32 -top-40 -z-10 h-[32rem] w-[32rem] rounded-full bg-primary/15 blur-3xl"
         />
         <div
           aria-hidden="true"
-          className="absolute -left-32 top-40 h-80 w-80 rounded-full bg-accent/10 blur-3xl"
+          className="absolute -left-40 top-24 -z-10 h-96 w-96 rounded-full bg-sky-300/20 blur-3xl"
         />
-        <div className="relative mx-auto max-w-7xl px-4 pb-20 pt-16 sm:px-6 sm:pt-24">
-          <p className="inline-flex items-center gap-2 rounded-full bg-card px-3 py-1 text-xs font-semibold text-primary shadow-sm ring-1 ring-primary/15">
-            <ShieldCheck className="h-3.5 w-3.5" /> Every verified label says exactly what was
-            checked
-          </p>
-          <h1 className="mt-6 max-w-4xl text-4xl font-extrabold leading-tight sm:text-5xl lg:text-6xl">
-            Find the Right Healthcare Information.{' '}
-            <span className="text-primary">All in One Place.</span>
-          </h1>
-          <p className="mt-5 max-w-2xl text-lg text-muted-foreground">
-            Discover healthcare professionals, clinics and hospitals. Access accurate professional
-            and institutional information.
-          </p>
-          <div className="mt-10 max-w-5xl">
-            <SearchForm cities={cities} />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_1px_1px,var(--border)_1px,transparent_0)] [background-size:28px_28px] [mask-image:linear-gradient(to_bottom,black,transparent_75%)]"
+        />
+        <div className="mx-auto max-w-7xl px-4 pb-16 pt-12 sm:px-6 sm:pb-20 sm:pt-20">
+          <div className="mx-auto max-w-4xl text-center">
+            <p className="inline-flex items-center gap-2 rounded-full bg-card/80 px-3.5 py-1.5 text-xs font-semibold text-primary shadow-sm ring-1 ring-primary/15 backdrop-blur">
+              <ShieldCheck className="h-3.5 w-3.5" /> Every verified label says exactly what was
+              checked
+            </p>
+            <h1 className="mt-6 text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">
+              Find the right doctor,
+              <br className="hidden sm:block" />{' '}
+              <span className="bg-gradient-to-r from-primary to-sky-500 bg-clip-text text-transparent">
+                with the facts checked.
+              </span>
+            </h1>
+            <p className="mx-auto mt-5 max-w-2xl text-lg text-muted-foreground">
+              Search healthcare professionals, clinics and hospitals across India. See their
+              qualifications, registration and practice locations in one place.
+            </p>
           </div>
-          <dl className="mt-10 flex flex-wrap gap-x-10 gap-y-4 text-sm">
+          <div className="mx-auto mt-9 max-w-5xl">
+            <SearchForm cities={cities} />
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-sm">
+              <span className="text-muted-foreground">Popular:</span>
+              {featured.slice(0, 6).map((s) => (
+                <Link
+                  key={s.slug}
+                  href={`/specialties/${s.slug}/`}
+                  className="rounded-full bg-card/80 px-3 py-1 font-medium text-secondary ring-1 ring-border transition hover:text-primary hover:ring-primary/40"
+                >
+                  {s.name}
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          {/* Quick-pick service tiles */}
+          <ul className="mx-auto mt-12 grid max-w-5xl grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            {SERVICES.map(({ href, title, text, icon: Icon, tone }) => (
+              <li key={href}>
+                <Link
+                  href={href}
+                  className="group flex h-full flex-col rounded-2xl border border-border bg-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg hover:shadow-primary/10 sm:p-5"
+                >
+                  <span className={`flex h-11 w-11 items-center justify-center rounded-xl ${tone}`}>
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <span className="mt-4 flex items-center gap-1 font-heading font-bold text-secondary">
+                    {title}
+                    <ArrowRight className="h-4 w-4 -translate-x-1 opacity-0 transition group-hover:translate-x-0 group-hover:opacity-100" />
+                  </span>
+                  <span className="mt-1 text-sm text-muted-foreground">{text}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+
+          <dl className="mx-auto mt-10 flex max-w-5xl flex-wrap justify-center gap-x-10 gap-y-3 text-sm">
             {[
               [totals.professionals, 'healthcare professionals'],
               [totals.institutions, 'clinics and hospitals'],
               [totals.cities, 'cities'],
+              [0, 'paid rankings'],
             ].map(([n, label]) => (
               <div key={label} className="flex items-baseline gap-2">
                 <dt className="sr-only">{label}</dt>
@@ -86,6 +201,32 @@ export default async function HomePage() {
         </div>
       </section>
 
+      {/* Common concerns: plain-language entry points to the right specialty */}
+      <Section
+        title="Not sure which specialist you need?"
+        intro="Start with what is bothering you. These link to the kind of professional who usually helps. This is a guide to finding care, not medical advice."
+        className="pt-16"
+      >
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {CONCERNS.map((c) => (
+            <li key={c.label}>
+              <Link
+                href={`/find-a-doctor/?specialty=${c.specialty}`}
+                className="group flex h-full items-center gap-3 rounded-2xl border border-border bg-card p-3.5 transition hover:border-primary/40 hover:shadow-md sm:p-4"
+              >
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary-soft to-sky-100 text-primary transition group-hover:from-primary group-hover:to-primary group-hover:text-primary-foreground">
+                  <SpecialtyIcon slug={c.specialty} className="h-5 w-5" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block font-semibold leading-snug text-secondary">{c.label}</span>
+                  <span className="text-xs text-muted-foreground">{c.who}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Section>
+
       {/* Section 3 — Browse specialties */}
       <Section
         title="Browse by specialty"
@@ -93,21 +234,21 @@ export default async function HomePage() {
         action={{ href: '/specialties/', label: 'All specialties' }}
         className="pt-16"
       >
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <ul className="grid grid-cols-4 gap-x-3 gap-y-6 sm:grid-cols-4 lg:grid-cols-8">
           {featured.map((s) => (
             <li key={s.slug}>
               <Link
                 href={`/specialties/${s.slug}/`}
-                className="group flex h-full flex-col items-start gap-3 rounded-lg border border-border bg-card p-4 transition sm:flex-row sm:items-center hover:border-primary/40 hover:shadow-md"
+                className="group flex flex-col items-center gap-3 text-center"
               >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary transition group-hover:bg-primary group-hover:text-primary-foreground">
-                  <SpecialtyIcon slug={s.slug} className="h-5 w-5" />
+                <span className="flex h-16 w-16 items-center justify-center rounded-full bg-primary-soft text-primary ring-1 ring-primary/10 transition group-hover:-translate-y-0.5 group-hover:bg-primary group-hover:text-primary-foreground group-hover:shadow-lg group-hover:shadow-primary/25 sm:h-20 sm:w-20">
+                  <SpecialtyIcon slug={s.slug} className="h-7 w-7 sm:h-8 sm:w-8" />
                 </span>
                 <span>
-                  <span className="block font-semibold text-secondary">{s.name}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {s.count} professional{s.count === 1 ? '' : 's'}
+                  <span className="block text-sm font-semibold leading-tight text-secondary group-hover:text-primary">
+                    {s.name}
                   </span>
+                  <span className="text-xs text-muted-foreground">{s.count} listed</span>
                 </span>
               </Link>
             </li>
@@ -121,22 +262,17 @@ export default async function HomePage() {
         intro="Cities with listings in the DoctorDM directory."
         action={{ href: '/locations/', label: 'All locations' }}
       >
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <ul className="flex flex-wrap gap-2.5">
           {activeCities.map((c) => (
             <li key={c.slug}>
               <Link
                 href={`/locations/${c.slug}/`}
-                className="flex items-center justify-between rounded-lg border border-border bg-card px-4 py-3.5 transition hover:border-primary/40 hover:shadow-md"
+                className="flex items-center gap-2 rounded-full border border-border bg-card py-2 pl-3 pr-4 text-sm transition hover:border-primary/40 hover:text-primary hover:shadow-md"
               >
-                <span className="flex items-center gap-2.5">
-                  <MapPin className="h-4 w-4 text-primary" />
-                  <span>
-                    <span className="block font-semibold text-secondary">{c.name}</span>
-                    <span className="text-xs text-muted-foreground">{c.state}</span>
-                  </span>
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  {c.institutions + c.professionals} listings
+                <MapPin className="h-4 w-4 text-primary" />
+                <span className="font-semibold text-secondary">{c.name}</span>
+                <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                  {c.institutions + c.professionals}
                 </span>
               </Link>
             </li>
@@ -165,9 +301,25 @@ export default async function HomePage() {
         </div>
       </Section>
 
+      {/* How it works */}
+      <Section title="How DoctorDM works" intro="Three steps from search to the right door.">
+        <ol className="grid gap-4 md:grid-cols-3">
+          {STEPS.map(({ icon: Icon, title, text }, n) => (
+            <li key={title} className="relative rounded-2xl border border-border bg-card p-6">
+              <span className="absolute right-6 top-5 font-heading text-5xl font-extrabold text-primary/10">
+                {n + 1}
+              </span>
+              <Icon className="h-8 w-8 text-primary" />
+              <h3 className="mt-4 text-lg font-semibold">{title}</h3>
+              <p className="mt-1.5 text-sm text-muted-foreground">{text}</p>
+            </li>
+          ))}
+        </ol>
+      </Section>
+
       {/* Sections 6 & 7 — Professionals and institutions */}
       <section className="mx-auto mt-20 grid max-w-7xl gap-4 px-4 sm:px-6 lg:grid-cols-2">
-        <div className="relative overflow-hidden rounded-xl bg-secondary p-8 text-secondary-foreground sm:p-10">
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-secondary to-[oklch(0.33_0.09_258)] p-8 text-secondary-foreground sm:p-10">
           <div
             aria-hidden="true"
             className="absolute -bottom-16 -right-16 h-56 w-56 rounded-full bg-primary/40 blur-2xl"
@@ -184,7 +336,7 @@ export default async function HomePage() {
             <Link href="/claim-profile/">Find and Claim Your Profile</Link>
           </Button>
         </div>
-        <div className="relative overflow-hidden rounded-xl border border-border bg-card p-8 sm:p-10">
+        <div className="relative overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-card to-primary-soft p-8 sm:p-10">
           <Building2 className="h-10 w-10 text-primary" />
           <h2 className="mt-5 text-2xl font-bold sm:text-3xl">For clinics and hospitals</h2>
           <p className="mt-3 max-w-md text-muted-foreground">
@@ -217,7 +369,7 @@ export default async function HomePage() {
               'Questions to ask and documents to bring to an appointment.',
             ],
           ].map(([title, text]) => (
-            <Card key={title} className="p-6">
+            <Card key={title} className="rounded-2xl p-6">
               <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 Coming soon
               </span>
@@ -259,7 +411,7 @@ export default async function HomePage() {
           ].map(([Icon, title, text]) => {
             const I = Icon as typeof ShieldCheck;
             return (
-              <div key={title as string} className="rounded-lg bg-muted p-6">
+              <div key={title as string} className="rounded-2xl border border-border bg-card p-6">
                 <I className="h-7 w-7 text-primary" />
                 <h3 className="mt-4 font-semibold">{title as string}</h3>
                 <p className="mt-2 text-sm text-muted-foreground">{text as string}</p>

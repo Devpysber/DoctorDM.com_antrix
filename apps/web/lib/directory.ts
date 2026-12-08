@@ -7,7 +7,7 @@ import { db } from './db';
  * There is no field, parameter or join here that could boost a listing for payment.
  */
 
-const PUBLIC = { recordStatus: 'ACTIVE', visibility: 'PUBLIC', deletedAt: null } as const;
+export const PUBLIC = { recordStatus: 'ACTIVE', visibility: 'PUBLIC', deletedAt: null } as const;
 export const PAGE_SIZE = 12;
 
 // ── Reference data ────────────────────────────────────────────────────────────────
@@ -72,7 +72,7 @@ const professionalCardInclude = {
   specialties: { include: { specialty: true }, orderBy: { isPrimary: 'desc' } },
   qualifications: { include: { qualification: true }, orderBy: { completionYear: 'asc' } },
   affiliations: {
-    where: { status: { in: ['CONFIRMED', 'PROPOSED_BY_PROFESSIONAL'] } },
+    where: { status: { in: ['CONFIRMED', 'PROPOSED_BY_PROFESSIONAL', 'FROM_SOURCE'] } },
     orderBy: { isPrimary: 'desc' },
     include: {
       institution: { select: { name: true, slug: true, type: true } },
@@ -165,7 +165,7 @@ export async function getProfessional(slug: string) {
         },
       },
       affiliations: {
-        where: { status: { in: ['CONFIRMED', 'PROPOSED_BY_PROFESSIONAL'] } },
+        where: { status: { in: ['CONFIRMED', 'PROPOSED_BY_PROFESSIONAL', 'FROM_SOURCE'] } },
         orderBy: { isPrimary: 'desc' },
         include: {
           institution: { select: { name: true, slug: true, type: true } },

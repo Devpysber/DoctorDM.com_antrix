@@ -3,17 +3,26 @@ import { notFound } from 'next/navigation';
 import { PageHeader } from '@/components/page-header';
 import { ProfessionalResults } from '@/components/professional-results';
 import { listCities, listSpecialties } from '@/lib/directory';
+import { landingRobots } from '@/lib/landing';
 import Link from 'next/link';
+import { openGraph } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ page?: string }> };
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { slug } = await params;
   const s = (await listSpecialties()).find((x) => x.slug === slug);
-  return s
-    ? { title: `${s.name} specialists`, alternates: { canonical: `/specialties/${slug}/` } }
-    : { title: 'Not found' };
+  if (!s) return { title: 'Not found' };
+  const description = `${s.count} ${s.name.toLowerCase()} professionals listed on DoctorDM across India, with qualifications, practice locations and registration verification status.`;
+  const path = `/specialties/${slug}/`;
+  return {
+    title: `${s.name} specialists in India`,
+    description,
+    alternates: { canonical: path },
+    openGraph: openGraph({ path, title: `${s.name} specialists | DoctorDM`, description }),
+    robots: landingRobots(s.count, Number((await searchParams).page) || 1),
+  };
 }
 
 export default async function SpecialtyPage({ params, searchParams }: Props) {

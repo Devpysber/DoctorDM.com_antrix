@@ -1,5 +1,13 @@
 {
   "extends": "@doctordm/config/tsconfig.lib.json",
   "compilerOptions": { "rootDir": ".", "outDir": "dist", "types": ["node"] },
-  "include": ["src", "prisma", "test", "prisma.config.ts", "vitest.integration.config.mts"]
+  "include": [
+    "src",
+    "prisma",
+    "import",
+    "test",
+    "prisma.config.ts",
+    "vitest.integration.config.mts",
+    "vitest.config.mts"
+  ]
 }

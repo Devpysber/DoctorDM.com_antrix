@@ -19,6 +19,58 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Dashboard verification card compared against `MATCHED`, which is not a verification result; it now uses `CONFIRMED`.
 - Regular claims can no longer target a hidden profile.
 
+## [Unreleased] — Admin listing import wizard
+
+### Added
+
+- Staff sidebar with a _Listings & claims_ section: All listings, Claims, Import listings, Import history. Staff pages use DoctorDM blue.
+- Import wizard at `/admin/imports/`: upload CSV/XLSX or sync a Google Sheet → analyze → column mapping → duplicates & cities → preview & confirm → progress. Sample CSV template, optional "update listings that already exist" (never touches claimed or owner-verified listings), city exclusions, required source note, stop and resume.
+- Doctors can be imported alongside clinics and hospitals: matched by registration number or name at the same practice, linked to their practice as `FROM_SOURCE`, registrations `UNKNOWN` and degrees `UNVERIFIED` until checked.
+- Import history with row-by-row outcomes, and an All listings page.
+- `listings.import` permission (Operations Manager); `/api/v1/admin/imports/*` and `/api/v1/admin/listings` endpoints. Migration `20261208201548_admin_import_wizard`.
+
+### Changed
+
+- The CLI importer and the wizard share one `ImportEngine`. `@doctordm/database` now builds `import/` too (`dist/src`, `dist/import`).
+- Public doctor profiles show `FROM_SOURCE` practice links, marked "not yet confirmed by the institution".
+
+## [Unreleased] — Search visibility (SEO and AI search)
+
+### Added
+
+- Admin **Search integrations** page (`/admin/seo/`, new permission `settings.manage`): Google, Bing and Yandex verification codes, GA4 Measurement ID, Microsoft Clarity project ID, IndexNow switch and AI crawler switch. Stored in `system_settings`, audited, live within a minute. API `GET`/`PUT /api/v1/admin/seo/settings` and `POST /api/v1/admin/seo/indexnow`.
+- GA4 and Clarity loaded only when configured; private pages (accounts, claims, staff) never send page views and are masked in recordings. Events: profile views, `sign_up`, `claim_started`, `claim_submitted`.
+- IndexNow submissions after imports publish records, when a claim is approved or suspended, and on demand; key served at `/indexnow-key.txt`. New `SITE_URL` setting.
+- `robots.txt` with private paths blocked and the AI crawler switch; sitemap index with chunked profile sitemaps and real `lastmod`; `llms.txt` and `llms-full.txt`.
+- schema.org structured data: Organization, WebSite, BreadcrumbList, Person, Hospital / MedicalClinic / DiagnosticLab / Dentist and FAQPage. No ratings or review markup.
+- Open Graph share images for every professional, clinic and hospital (`/og/...png`), plus descriptions and Open Graph tags on all directory pages.
+- Landing pages "Hospitals in <city>" and "Clinics in <city>"; city × specialty, city and specialty pages get data-driven intros and FAQs, and are `noindex` with fewer than 3 listings.
+- `docs/seo.md`.
+
+### Fixed
+
+- API validation errors now include each field's message (`details.issues`), so web forms show field errors again (Zod 4 hid them).
+
+## [Unreleased] — Public website redesign (search first)
+
+### Changed
+
+- Homepage is search first: one joined city, locality and search bar, popular-specialty chips, quick-pick tiles (doctor, clinics, hospitals, claim), a "Not sure which specialist you need?" grid that maps plain-language concerns to a specialty (navigation only, not medical advice), round specialty tiles, city chips and a "How DoctorDM works" strip.
+- Search results (doctors, clinics, hospitals): filters move from a tall sidebar to a chip bar under the heading; doctor results are full-width rows with qualifications, years since first qualification, clinic, locality and View profile, Directions and Call actions; a side panel explains neutral ordering and the claim flow. Headings name the specialty and city.
+- Professional profile: qualifications, years since first qualification and area in the header; a "Practises at" card with address, hours, Get directions and phone; a Call and Directions bar fixed to the bottom on phones. Institution profiles get Call and Directions in the header and the same mobile bar.
+- Footer: "Popular searches" links to city and city × specialty pages with at least 3 listings.
+- Still no ratings, reviews, patient stories, fees or sponsored placement anywhere (PRD 17.6, medical council advertising rules).
+
+## [Unreleased] — Directory data: listing import
+
+### Added
+
+- Bulk listing importer (`pnpm db:import -- <files>`): reads Google Maps CSV and Bing Maps XLSX listing exports, keeps Indian healthcare establishments, cleans keyword-stuffed names, normalises phones (E.164), websites (tracking parameters removed), PIN code, state and city, and creates institutions with a main branch and address. Records are created `PUBLIC` (product-owner decision); `--hidden` keeps them for review and `--publish-imported` publishes earlier hidden imports. The development banner now says which listings are sample data and which come from public business listings.
+- Provenance: a `record_sources` row per record (data source, listing id, collection date); new `import_batches` and `import_rows` tables keep every source row, its normalised form and outcome. Migration `20261208143147_import_staging`.
+- Dedupe: exact listing id, then phone, website domain or name within the same PIN code; near-identical names in one PIN code go to `duplicate_candidates` for staff. The same file is never imported twice unless `--force`. Claimed records are never edited by an import.
+- Not imported by design: ratings and review counts (PRD 17.6), photos, opening-hours text, scraped emails, non-healthcare businesses, listings outside India, and any file that is not a listing export (contact lists, ad leads and patient lists are refused by their columns).
+- Unit tests for normalisation (`pnpm --filter @doctordm/database test`) and an integration test of the importer with a `[SAMPLE]` fixture.
+
 ## [Unreleased] — Milestone 5 (part): professional dashboard
 
 ### Added
