@@ -9,7 +9,7 @@ point this at doctordm.com or any production system.**
 - `apps/web` built with `NEXT_OUTPUT=standalone`.
 - An in-process [PGlite](https://pglite.dev) (WASM Postgres with PostGIS and `pg_trgm`)
   loaded from a snapshot taken after running the Prisma migrations and the development
-  seed (`[SAMPLE]` records only). `server.mjs` exposes it on `127.0.0.1` over the Postgres
+  seed (`[SAMPLE]` records only). `server.mjs` exposes it on a private Unix socket over the Postgres
   wire protocol and sets `DATABASE_URL`, so the app code is unchanged.
 - The database is in memory: every restart resets it to the snapshot. Indexing is off
   (`NEXT_PUBLIC_ALLOW_INDEXING=false`) and the sample-data banner is shown.

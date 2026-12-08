@@ -4,7 +4,7 @@
  *
  * Shared hosting has no PostgreSQL, so this starts an in-process PGlite (WASM Postgres
  * with PostGIS and pg_trgm) from the sample-data snapshot built by seed-snapshot.mjs,
- * exposes it on 127.0.0.1 over the Postgres wire protocol, and then starts the
+ * exposes it on a private Unix socket over the Postgres wire protocol, and then starts the
  * Next.js standalone server, which connects through DATABASE_URL as usual.
  * The database lives in memory: every restart goes back to the snapshot.
  */
@@ -13,11 +13,11 @@ import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { postgis } from '@electric-sql/pglite-postgis';
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const DB_PORT = Number(process.env.PREVIEW_DB_PORT ?? 54329);
 
 // Two layouts: the uploaded bundle (server.mjs sits next to apps/web/server.js) or an
 // in-place Git build (scripts/staging/server.mjs, standalone output under apps/web/.next).
@@ -29,16 +29,21 @@ const db = await PGlite.create({
   loadDataDir: new Blob([snapshot]),
   extensions: { postgis, pg_trgm },
 });
+// A private Unix socket (mode 0700 directory), not a TCP port: on shared hosting
+// 127.0.0.1 ports are shared with other accounts on the same server.
+const socketDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ddm-pg-'));
 const dbServer = new PGLiteSocketServer({
   db,
-  host: '127.0.0.1',
-  port: DB_PORT,
+  path: path.join(socketDir, '.s.PGSQL.5432'),
   maxConnections: 20,
 });
 await dbServer.start();
-console.log(`Preview database listening on 127.0.0.1:${DB_PORT}`);
+const cleanup = () => fs.rmSync(socketDir, { recursive: true, force: true });
+process.on('exit', cleanup);
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit(0));
+console.log('Preview database ready (unix socket)');
 
-process.env.DATABASE_URL = `postgresql://postgres:postgres@127.0.0.1:${DB_PORT}/postgres?sslmode=disable`;
+process.env.DATABASE_URL = `postgresql://postgres:postgres@localhost/postgres?host=${socketDir}`;
 process.env.NODE_ENV = 'production';
 process.env.NEXT_PUBLIC_ALLOW_INDEXING = 'false';
 process.env.PORT ??= '3000';
