@@ -5,3 +5,4 @@ generated/
 dist/
 coverage/
 **/migrations/**/*.sql
+apps/web/next-env.d.ts
