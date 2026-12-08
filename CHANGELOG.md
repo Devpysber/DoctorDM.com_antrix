@@ -13,6 +13,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Not imported by design: ratings and review counts (PRD 17.6), photos, opening-hours text, scraped emails, non-healthcare businesses, listings outside India, and any file that is not a listing export (contact lists, ad leads and patient lists are refused by their columns).
 - Unit tests for normalisation (`pnpm --filter @doctordm/database test`) and an integration test of the importer with a `[SAMPLE]` fixture.
 
+## [Unreleased] — Milestone 5 (part): professional dashboard
+
+### Added
+
+- Professional dashboard at `/dashboard/professional/` (PRD part 11): overview with profile status, pending changes and missing information; edit title and introduction; consultation hours per practice location; verification summary; requests for name corrections, new qualifications and new hospitals or clinics; full change history with withdraw.
+- Staff page `/admin/profile-changes/` to approve or reject requests (permission `profile_changes.review`). Approval applies the change in one transaction. Every change is recorded in `profile_change_requests` and `audit_logs`.
+- API module `profiles` with 10 integration tests.
+
+### Changed
+
+- Brand primary colour switched from teal to blue.
+
 ## [Unreleased] — Milestone 2: profile claiming
 
 ### Added

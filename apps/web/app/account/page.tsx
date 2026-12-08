@@ -50,6 +50,16 @@ export default function AccountPage() {
               <Link href="/admin/claims/">Claim review queue</Link>
             </Button>
           )}
+          {me.permissions.includes('profile_changes.review') && (
+            <Button asChild variant="secondary">
+              <Link href="/admin/profile-changes/">Profile changes</Link>
+            </Button>
+          )}
+          {claims.some((c) => c.status === 'APPROVED') && (
+            <Button asChild>
+              <Link href="/dashboard/professional/">My dashboard</Link>
+            </Button>
+          )}
           <Button variant="outline" onClick={logout}>
             Log out
           </Button>

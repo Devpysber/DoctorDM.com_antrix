@@ -5,12 +5,15 @@ packages:
 onlyBuiltDependencies:
   - '@prisma/engines'
   - 'prisma'
-  - 'argon2'
   - '@swc/core'
   - 'esbuild'
   - 'sharp'
   - 'unrs-resolver'
   - '@nestjs/core'
+
+# argon2 is not listed above: its install script only compiles when no prebuilt binary
+# loads, and the prebuilds (prebuilds/<platform>) are loaded at runtime without it. Hosts
+# that can load neither (old glibc, no compiler) fail the whole install otherwise.
 
 # Telemetry and optional native watchers: never run their install scripts.
 ignoredBuiltDependencies:
