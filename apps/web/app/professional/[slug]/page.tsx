@@ -7,6 +7,8 @@ import {
   GraduationCap,
   IdCard,
   MapPin,
+  Navigation,
+  Phone,
   ShieldCheck,
   Stethoscope,
 } from 'lucide-react';
@@ -18,12 +20,14 @@ import { Disclaimer, ProfileSection, ReportIncorrect } from '@/components/profil
 import { SampleTag } from '@/components/sample-tag';
 import { getProfessional } from '@/lib/directory';
 import {
+  directionsHref,
   formatDate,
   formatHours,
   initials,
   institutionHref,
   scopeText,
   splitSampleName,
+  yearsSinceFirstQualification,
 } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
@@ -53,14 +57,30 @@ export default async function ProfessionalPage({ params }: Props) {
   const latest = checks[0];
   const checkedItems = latest ? scopeText(latest.scope) : [];
   const confirmedAffiliations = p.affiliations;
+  const practice = confirmedAffiliations[0];
+  const practiceAddr = practice?.branch?.address;
+  const practiceHours = practice ? formatHours(practice.consultationHours) : [];
+  const practicePhone = practice?.branch?.phone;
+  const directions = practiceAddr
+    ? directionsHref([
+        practiceAddr.line1,
+        practiceAddr.locality?.name,
+        practiceAddr.city.name,
+        practiceAddr.postalCode,
+      ])
+    : null;
+  const since = yearsSinceFirstQualification(p.qualifications);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-7xl px-4 pb-28 pt-8 sm:px-6 lg:pb-8">
       <Breadcrumbs items={[{ href: '/find-a-doctor/', label: 'Find a Doctor' }, { label: name }]} />
 
       {/* Header */}
       <Card className="mt-6 overflow-hidden">
-        <div className="h-20 bg-gradient-to-r from-primary to-secondary" aria-hidden="true" />
+        <div
+          className="h-24 bg-gradient-to-r from-primary via-[oklch(0.45_0.16_262)] to-secondary"
+          aria-hidden="true"
+        />
         <div className="flex flex-col gap-5 px-6 pb-6 sm:flex-row sm:items-start">
           <div
             aria-hidden="true"
@@ -80,6 +100,26 @@ export default async function ProfessionalPage({ params }: Props) {
             <p className="mt-1 text-muted-foreground">
               {p.professionalTitle} · {p.category.name}
             </p>
+            <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-secondary">
+              {p.qualifications.length > 0 && (
+                <li className="flex items-center gap-1.5">
+                  <GraduationCap className="h-4 w-4 text-primary" />
+                  {p.qualifications.map((q) => q.qualification.abbreviation).join(', ')}
+                </li>
+              )}
+              {since && (
+                <li className="flex items-center gap-1.5">
+                  <Clock className="h-4 w-4 text-primary" />
+                  {since.years} years since {since.abbreviation}
+                </li>
+              )}
+              {practiceAddr && (
+                <li className="flex items-center gap-1.5">
+                  <MapPin className="h-4 w-4 text-primary" />
+                  {[practiceAddr.locality?.name, practiceAddr.city.name].filter(Boolean).join(', ')}
+                </li>
+              )}
+            </ul>
             <div className="mt-3 flex flex-wrap gap-1.5">
               {p.specialties.map((s) => (
                 <Link key={s.specialtyId} href={`/specialties/${s.specialty.slug}/`}>
@@ -235,6 +275,68 @@ export default async function ProfessionalPage({ params }: Props) {
         </div>
 
         <aside className="space-y-6">
+          {practice && (
+            <Card className="overflow-hidden">
+              <div className="bg-primary-soft px-6 py-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+                  Practises at
+                </p>
+                <Link
+                  href={institutionHref(practice.institution.type, practice.institution.slug)}
+                  className="mt-1 block text-lg font-bold leading-snug text-secondary hover:text-primary"
+                >
+                  {splitSampleName(practice.institution.name).name}
+                </Link>
+              </div>
+              <div className="space-y-3 px-6 py-5 text-sm text-muted-foreground">
+                {practiceAddr && (
+                  <p className="flex items-start gap-2.5">
+                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                    <span>
+                      {splitSampleName(practiceAddr.line1).name},{' '}
+                      {[practiceAddr.locality?.name, practiceAddr.city.name]
+                        .filter(Boolean)
+                        .join(', ')}{' '}
+                      {practiceAddr.postalCode}
+                    </span>
+                  </p>
+                )}
+                {practiceHours.length > 0 && (
+                  <div className="flex items-start gap-2.5">
+                    <Clock className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                    <ul>
+                      {practiceHours.map((h) => (
+                        <li key={h}>{h}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                <div className="grid gap-2 pt-1">
+                  {directions && (
+                    <Button asChild>
+                      <a href={directions} target="_blank" rel="noopener noreferrer">
+                        <Navigation className="h-4 w-4" /> Get directions
+                      </a>
+                    </Button>
+                  )}
+                  {practicePhone && (
+                    <Button variant="outline" asChild>
+                      <a href={`tel:${practicePhone.replace(/\s+/g, '')}`}>
+                        <Phone className="h-4 w-4" /> {practicePhone}
+                      </a>
+                    </Button>
+                  )}
+                </div>
+                {confirmedAffiliations.length > 1 && (
+                  <p className="text-xs">
+                    Also practises at {confirmedAffiliations.length - 1} other location
+                    {confirmedAffiliations.length > 2 ? 's' : ''}. See practice locations.
+                  </p>
+                )}
+              </div>
+            </Card>
+          )}
+
           <Card className="p-6">
             <h2 className="flex items-center gap-2 text-base font-semibold">
               <ShieldCheck className="h-5 w-5 text-primary" /> Verification
@@ -293,6 +395,28 @@ export default async function ProfessionalPage({ params }: Props) {
           </p>
         </aside>
       </div>
+
+      {/* Mobile action bar: the two things people do next */}
+      {(directions || practicePhone) && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 p-3 shadow-[0_-8px_24px_-12px_rgb(0_0_0/0.15)] backdrop-blur lg:hidden">
+          <div className="mx-auto flex max-w-xl gap-2">
+            {practicePhone && (
+              <Button variant="outline" className="h-12 flex-1" asChild>
+                <a href={`tel:${practicePhone.replace(/\s+/g, '')}`}>
+                  <Phone className="h-4 w-4" /> Call
+                </a>
+              </Button>
+            )}
+            {directions && (
+              <Button className="h-12 flex-1" asChild>
+                <a href={directions} target="_blank" rel="noopener noreferrer">
+                  <Navigation className="h-4 w-4" /> Directions
+                </a>
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
