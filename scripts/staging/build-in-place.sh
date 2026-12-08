@@ -8,7 +8,9 @@ cd "$ROOT"
 
 pnpm --filter @doctordm/database generate
 pnpm --filter @doctordm/shared --filter @doctordm/validation --filter @doctordm/database build
-NEXT_OUTPUT=standalone NEXT_PUBLIC_ALLOW_INDEXING=false pnpm --filter @doctordm/web build
+# Webpack rather than Turbopack: Turbopack needs the native SWC binary, which some shared
+# hosts cannot load (glibc too old); webpack falls back to the WASM SWC build.
+NEXT_OUTPUT=standalone NEXT_PUBLIC_ALLOW_INDEXING=false pnpm --filter @doctordm/web exec next build --webpack
 
 STANDALONE="$ROOT/apps/web/.next/standalone"
 rm -rf "$STANDALONE/apps/web/.next/static"
