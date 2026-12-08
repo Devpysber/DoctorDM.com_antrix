@@ -1,0 +1,298 @@
+import 'server-only';
+import type { Prisma } from '@doctordm/database';
+import { db } from './db';
+
+/**
+ * Public directory reads. Ordering is always neutral (PRD 9.4): alphabetical by name.
+ * There is no field, parameter or join here that could boost a listing for payment.
+ */
+
+const PUBLIC = { recordStatus: 'ACTIVE', visibility: 'PUBLIC', deletedAt: null } as const;
+export const PAGE_SIZE = 12;
+
+// ── Reference data ────────────────────────────────────────────────────────────────
+
+export async function listCities() {
+  const cities = await db.city.findMany({
+    orderBy: { name: 'asc' },
+    include: { localities: { orderBy: { name: 'asc' } }, state: true },
+  });
+  const counts = await db.$queryRaw<
+    { city_id: string; professionals: bigint; institutions: bigint }[]
+  >`
+    SELECT a.city_id,
+           count(DISTINCT pi.professional_id) AS professionals,
+           count(DISTINCT b.institution_id)   AS institutions
+    FROM institution_branches b
+    JOIN addresses a ON a.id = b.address_id
+    JOIN institutions i ON i.id = b.institution_id AND i.record_status = 'ACTIVE' AND i.visibility = 'PUBLIC' AND i.deleted_at IS NULL
+    LEFT JOIN professional_institutions pi ON pi.branch_id = b.id AND pi.status = 'CONFIRMED'
+    WHERE b.deleted_at IS NULL
+    GROUP BY a.city_id`;
+  const byCity = new Map(counts.map((c) => [c.city_id, c]));
+  return cities.map((c) => ({
+    id: c.id,
+    name: c.name,
+    slug: c.slug,
+    state: c.state.name,
+    localities: c.localities.map((l) => ({ name: l.name, slug: l.slug })),
+    professionals: Number(byCity.get(c.id)?.professionals ?? 0),
+    institutions: Number(byCity.get(c.id)?.institutions ?? 0),
+  }));
+}
+
+export async function listSpecialties() {
+  const rows = await db.specialty.findMany({
+    orderBy: { name: 'asc' },
+    include: {
+      category: true,
+      _count: { select: { professionals: { where: { professional: PUBLIC } } } },
+    },
+  });
+  return rows.map((s) => ({
+    name: s.name,
+    slug: s.slug,
+    category: s.category?.name ?? null,
+    synonyms: s.synonyms,
+    count: s._count.professionals,
+  }));
+}
+
+export async function listCategories() {
+  return db.professionalCategory.findMany({
+    orderBy: { sortOrder: 'asc' },
+    select: { name: true, slug: true, code: true },
+  });
+}
+
+// ── Professionals ─────────────────────────────────────────────────────────────────
+
+const professionalCardInclude = {
+  category: true,
+  specialties: { include: { specialty: true }, orderBy: { isPrimary: 'desc' } },
+  qualifications: { include: { qualification: true }, orderBy: { completionYear: 'asc' } },
+  affiliations: {
+    where: { status: { in: ['CONFIRMED', 'PROPOSED_BY_PROFESSIONAL'] } },
+    orderBy: { isPrimary: 'desc' },
+    include: {
+      institution: { select: { name: true, slug: true, type: true } },
+      branch: { include: { address: { include: { city: true, locality: true } } } },
+    },
+  },
+} satisfies Prisma.ProfessionalInclude;
+
+export type ProfessionalCardData = Prisma.ProfessionalGetPayload<{
+  include: typeof professionalCardInclude;
+}>;
+
+export type ProfessionalSearch = {
+  q?: string;
+  city?: string;
+  locality?: string;
+  specialty?: string;
+  category?: string;
+  verified?: boolean;
+  page?: number;
+};
+
+export async function searchProfessionals(params: ProfessionalSearch) {
+  const q = params.q?.trim();
+  const where: Prisma.ProfessionalWhereInput = {
+    ...PUBLIC,
+    ...(params.category ? { category: { slug: params.category } } : {}),
+    ...(params.verified ? { verificationLabel: 'REGISTRATION_VERIFIED' } : {}),
+    ...(params.specialty
+      ? { specialties: { some: { specialty: { slug: params.specialty } } } }
+      : {}),
+    ...(params.city || params.locality
+      ? {
+          affiliations: {
+            some: {
+              branch: {
+                address: {
+                  ...(params.city ? { city: { slug: params.city } } : {}),
+                  ...(params.locality ? { locality: { slug: params.locality } } : {}),
+                },
+              },
+            },
+          },
+        }
+      : {}),
+    ...(q
+      ? {
+          OR: [
+            { fullName: { contains: q, mode: 'insensitive' } },
+            { professionalTitle: { contains: q, mode: 'insensitive' } },
+            {
+              specialties: { some: { specialty: { name: { contains: q, mode: 'insensitive' } } } },
+            },
+            { specialties: { some: { specialty: { synonyms: { has: q.toLowerCase() } } } } },
+            { category: { name: { contains: q, mode: 'insensitive' } } },
+            {
+              affiliations: {
+                some: { institution: { name: { contains: q, mode: 'insensitive' } } },
+              },
+            },
+          ],
+        }
+      : {}),
+  };
+  const page = Math.max(1, params.page ?? 1);
+  const [total, items] = await Promise.all([
+    db.professional.count({ where }),
+    db.professional.findMany({
+      where,
+      include: professionalCardInclude,
+      // Neutral ordering: alphabetical by the name shown (sample prefix is the same for every sample row).
+      orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+    }),
+  ]);
+  return { total, items, page, pageCount: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
+}
+
+export async function getProfessional(slug: string) {
+  return db.professional.findFirst({
+    where: { slug, ...PUBLIC },
+    include: {
+      ...professionalCardInclude,
+      registrations: {
+        where: { deletedAt: null },
+        include: {
+          authority: true,
+          verificationRecords: { orderBy: { checkedAt: 'desc' }, include: { source: true } },
+        },
+      },
+      affiliations: {
+        where: { status: { in: ['CONFIRMED', 'PROPOSED_BY_PROFESSIONAL'] } },
+        orderBy: { isPrimary: 'desc' },
+        include: {
+          institution: { select: { name: true, slug: true, type: true } },
+          department: true,
+          branch: {
+            include: { address: { include: { city: true, locality: true, state: true } } },
+          },
+        },
+      },
+    },
+  });
+}
+
+// ── Institutions ──────────────────────────────────────────────────────────────────
+
+export type InstitutionKind = 'hospital' | 'clinic';
+const kindTypes = (kind?: InstitutionKind): Prisma.InstitutionWhereInput =>
+  kind === 'hospital'
+    ? { type: 'HOSPITAL' }
+    : kind === 'clinic'
+      ? { type: { not: 'HOSPITAL' } }
+      : {};
+
+const institutionCardInclude = {
+  branches: {
+    where: { deletedAt: null },
+    orderBy: { isMain: 'desc' },
+    include: { address: { include: { city: true, locality: true } } },
+  },
+  departments: { include: { department: true } },
+  facilities: { include: { facility: true } },
+  _count: { select: { affiliations: { where: { status: 'CONFIRMED' } } } },
+} satisfies Prisma.InstitutionInclude;
+
+export type InstitutionCardData = Prisma.InstitutionGetPayload<{
+  include: typeof institutionCardInclude;
+}>;
+
+export type InstitutionSearch = {
+  kind?: InstitutionKind;
+  q?: string;
+  city?: string;
+  locality?: string;
+  department?: string;
+  page?: number;
+};
+
+export async function searchInstitutions(params: InstitutionSearch) {
+  const q = params.q?.trim();
+  const where: Prisma.InstitutionWhereInput = {
+    ...PUBLIC,
+    ...kindTypes(params.kind),
+    ...(params.city || params.locality
+      ? {
+          branches: {
+            some: {
+              address: {
+                ...(params.city ? { city: { slug: params.city } } : {}),
+                ...(params.locality ? { locality: { slug: params.locality } } : {}),
+              },
+            },
+          },
+        }
+      : {}),
+    ...(params.department
+      ? { departments: { some: { department: { slug: params.department } } } }
+      : {}),
+    ...(q
+      ? {
+          OR: [
+            { name: { contains: q, mode: 'insensitive' } },
+            {
+              departments: { some: { department: { name: { contains: q, mode: 'insensitive' } } } },
+            },
+          ],
+        }
+      : {}),
+  };
+  const page = Math.max(1, params.page ?? 1);
+  const [total, items] = await Promise.all([
+    db.institution.count({ where }),
+    db.institution.findMany({
+      where,
+      include: institutionCardInclude,
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+    }),
+  ]);
+  return { total, items, page, pageCount: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
+}
+
+export async function getInstitution(slug: string, kind: InstitutionKind) {
+  return db.institution.findFirst({
+    where: { slug, ...PUBLIC, ...kindTypes(kind) },
+    include: {
+      ...institutionCardInclude,
+      branches: {
+        where: { deletedAt: null },
+        orderBy: { isMain: 'desc' },
+        include: {
+          address: { include: { city: true, locality: true, state: true } },
+          verificationRecords: { orderBy: { checkedAt: 'desc' }, include: { source: true } },
+          departments: { include: { department: true } },
+          facilities: { include: { facility: true } },
+        },
+      },
+      affiliations: {
+        where: { status: 'CONFIRMED', professional: PUBLIC },
+        include: {
+          professional: { include: professionalCardInclude },
+          department: true,
+        },
+      },
+    },
+  });
+}
+
+export async function directoryTotals() {
+  const [professionals, institutions, cities] = await Promise.all([
+    db.professional.count({ where: PUBLIC }),
+    db.institution.count({ where: PUBLIC }),
+    db.city.count(),
+  ]);
+  return { professionals, institutions, cities };
+}
+
+export async function listDepartments() {
+  return db.department.findMany({ orderBy: { name: 'asc' }, select: { name: true, slug: true } });
+}

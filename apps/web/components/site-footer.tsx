@@ -1,0 +1,49 @@
+import Link from 'next/link';
+import { LogoMark } from './logo';
+import { FOOTER_NAV } from './nav';
+
+export function SiteFooter() {
+  return (
+    <footer className="mt-24 bg-secondary text-secondary-foreground">
+      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-[1.4fr_repeat(4,1fr)]">
+        <div className="max-w-xs">
+          <div className="flex items-center gap-2">
+            <LogoMark />
+            <span className="font-heading text-xl font-bold">DoctorDM</span>
+          </div>
+          <p className="mt-4 text-sm text-secondary-foreground/75">
+            Find Healthcare. Verify Information. Stay Connected.
+          </p>
+          <p className="mt-4 text-xs text-secondary-foreground/60">
+            DoctorDM shares factual information about healthcare professionals and institutions. It
+            does not provide medical advice, and verification is not an endorsement of clinical
+            competence.
+          </p>
+        </div>
+        {Object.entries(FOOTER_NAV).map(([heading, links]) => (
+          <div key={heading}>
+            <h2 className="text-sm font-semibold text-secondary-foreground">{heading}</h2>
+            <ul className="mt-4 space-y-2.5">
+              {links.map((l) => (
+                <li key={l.href}>
+                  <Link
+                    href={l.href}
+                    className="text-sm text-secondary-foreground/70 hover:text-secondary-foreground"
+                  >
+                    {l.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <div className="border-t border-white/10">
+        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-6 text-xs text-secondary-foreground/60 sm:flex-row sm:justify-between sm:px-6">
+          <p>© {new Date().getFullYear()} DoctorDM. A Psyber Technologies product.</p>
+          <p>Listings are ordered neutrally. DoctorDM never sells rankings or patient referrals.</p>
+        </div>
+      </div>
+    </footer>
+  );
+}
