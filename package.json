@@ -1,7 +1,7 @@
 {
   "name": "doctordm",
   "private": true,
-  "description": "DoctorDM 2.0 — healthcare discovery and professional information platform (Psyber Technologies)",
+  "description": "DoctorDM 2.0 \u2014 healthcare discovery and professional information platform (Psyber Technologies)",
   "packageManager": "pnpm@10.28.0",
   "engines": {
     "node": ">=22.12",
@@ -23,11 +23,18 @@
     "db:deploy": "pnpm --filter @doctordm/database migrate:deploy",
     "db:seed": "pnpm --filter @doctordm/database seed",
     "db:import": "pnpm --filter @doctordm/database import:listings",
-    "db:reset": "pnpm --filter @doctordm/database reset"
+    "db:reset": "pnpm --filter @doctordm/database reset",
+    "staging:build": "STAGING_ZIP=0 bash scripts/staging/build-preview.sh",
+    "staging:start": "node dist/staging-preview/server.mjs"
   },
   "devDependencies": {
     "prettier": "^3.6.2",
     "turbo": "^2.11.14",
     "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.2",
+    "@electric-sql/pglite-postgis": "0.3.2",
+    "@electric-sql/pglite-socket": "0.3.2"
   }
 }

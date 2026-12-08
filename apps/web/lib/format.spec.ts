@@ -40,6 +40,10 @@ describe('format helpers', () => {
       'Mon–Sat: 09:00–20:00',
       'Sun: Closed',
     ]);
+    expect(formatHours({ sat: '10:00-13:00', 'mon-fri': '10:00-14:00' })).toEqual([
+      'Mon–Fri: 10:00–14:00',
+      'Sat: 10:00–13:00',
+    ]);
     expect(formatHours(null)).toEqual([]);
   });
 

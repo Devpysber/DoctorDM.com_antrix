@@ -60,9 +60,15 @@ export function formatHours(value: unknown): string[] {
       .split('-')
       .map((d) => d.charAt(0).toUpperCase() + d.slice(1))
       .join('–');
-  return Object.entries(obj).map(
-    ([k, v]) => `${day(k)}: ${v === 'closed' ? 'Closed' : String(v).replace('-', '–')}`,
-  );
+  // jsonb does not keep key order, so sort by the first day of each entry.
+  const order = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+  const rank = (k: string) => {
+    const i = order.indexOf(k.split('-')[0] ?? '');
+    return i === -1 ? order.length : i;
+  };
+  return Object.entries(obj)
+    .sort(([a], [b]) => rank(a) - rank(b))
+    .map(([k, v]) => `${day(k)}: ${v === 'closed' ? 'Closed' : String(v).replace('-', '–')}`);
 }
 
 /** Date and time for ISO strings returned by the API (client components). */
