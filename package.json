@@ -1,0 +1,32 @@
+{
+  "name": "doctordm",
+  "private": true,
+  "description": "DoctorDM 2.0 — healthcare discovery and professional information platform (Psyber Technologies)",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.12",
+    "pnpm": ">=10"
+  },
+  "scripts": {
+    "dev": "turbo run dev --parallel",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:integration": "turbo run test:integration --concurrency=1",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down",
+    "db:generate": "pnpm --filter @doctordm/database generate",
+    "db:migrate": "pnpm --filter @doctordm/database migrate:dev",
+    "db:deploy": "pnpm --filter @doctordm/database migrate:deploy",
+    "db:seed": "pnpm --filter @doctordm/database seed",
+    "db:reset": "pnpm --filter @doctordm/database reset"
+  },
+  "devDependencies": {
+    "prettier": "^3.6.2",
+    "turbo": "^2.11.14",
+    "typescript": "5.9.3"
+  }
+}

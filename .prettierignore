@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+PRD.md
+generated/
+.next/
+dist/
+coverage/
+**/migrations/**/*.sql
