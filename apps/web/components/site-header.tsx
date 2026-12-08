@@ -4,13 +4,21 @@ import { Button, cn } from '@doctordm/ui';
 import { Menu, Search, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { getMe } from '@/lib/client-api';
 import { Logo } from './logo';
 import { AUDIENCE_NAV, MAIN_NAV } from './nav';
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
   const pathname = usePathname();
+  useEffect(() => {
+    void getMe().then((me) => setSignedIn(Boolean(me)));
+  }, [pathname]);
+  const account = signedIn
+    ? { href: '/account/', label: 'My account' }
+    : { href: '/login/', label: 'Log in' };
   const isActive = (href: string) => pathname === href || pathname.startsWith(href);
 
   return (
@@ -40,7 +48,7 @@ export function SiteHeader() {
             <Search className="h-5 w-5" />
           </Link>
           <Button variant="ghost" size="sm" asChild>
-            <Link href="/login/">Log in</Link>
+            <Link href={account.href}>{account.label}</Link>
           </Button>
           <Button variant="accent" size="sm" asChild>
             <Link href="/claim-profile/">Claim Your Profile</Link>
@@ -78,7 +86,7 @@ export function SiteHeader() {
           </ul>
           <div className="grid grid-cols-2 gap-2">
             <Button variant="outline" asChild>
-              <Link href="/login/">Log in</Link>
+              <Link href={account.href}>{account.label}</Link>
             </Button>
             <Button variant="accent" asChild>
               <Link href="/claim-profile/">Claim Profile</Link>

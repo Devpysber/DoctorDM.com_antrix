@@ -27,6 +27,12 @@ const nextConfig: NextConfig = {
     ? { output: 'standalone' as const, outputFileTracingRoot: path.resolve(appDir, '../..') }
     : {}),
   serverExternalPackages: ['@doctordm/database', 'pg', '@prisma/adapter-pg'],
+  // The browser talks to the API through the web origin, so the session cookie is first-party
+  // and same-site, and no CORS is needed.
+  async rewrites() {
+    const api = process.env.API_BASE_URL ?? 'http://localhost:4000/api/v1';
+    return [{ source: '/api/v1/:path*', destination: `${api}/:path*` }];
+  },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

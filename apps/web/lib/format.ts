@@ -64,3 +64,10 @@ export function formatHours(value: unknown): string[] {
     ([k, v]) => `${day(k)}: ${v === 'closed' ? 'Closed' : String(v).replace('-', '–')}`,
   );
 }
+
+/** Date and time for ISO strings returned by the API (client components). */
+export function formatDateString(iso: string): string {
+  return new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' }).format(
+    new Date(iso),
+  );
+}

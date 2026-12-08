@@ -1,27 +1,156 @@
+import { Button, Card, VerificationBadge } from '@doctordm/ui';
+import type { VerificationLabel } from '@doctordm/shared';
+import { FileCheck2, MailCheck, Search, ShieldCheck, UserPlus } from 'lucide-react';
 import type { Metadata } from 'next';
-import { InfoPage } from '@/components/info-page';
+import Link from 'next/link';
+import { ClaimSteps } from '@/components/claim-steps';
+import { FilterSelect } from '@/components/filter-panel';
+import { PageHeader } from '@/components/page-header';
+import { SampleTag } from '@/components/sample-tag';
+import { listCategories, searchProfessionals } from '@/lib/directory';
+import { initials, splitSampleName } from '@/lib/format';
 
-export const metadata: Metadata = { title: 'Claim Your Profile' };
+export const dynamic = 'force-dynamic';
+export const metadata: Metadata = {
+  title: 'Claim Your Profile',
+  description:
+    'Find your DoctorDM profile and claim it to keep your professional information accurate.',
+};
 
-export default function ClaimYourProfilePage() {
+export default async function ClaimProfilePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; category?: string }>;
+}) {
+  const sp = await searchParams;
+  const categories = await listCategories();
+  const searched = Boolean(sp.q?.trim());
+  const results = searched ? await searchProfessionals({ q: sp.q, category: sp.category }) : null;
+
   return (
-    <InfoPage
-      title="Claim Your Profile"
-      intro="Take ownership of your DoctorDM profile and keep it accurate."
-      comingSoon="Online claiming opens in the next release. You will be able to find your profile, verify your email and mobile, and submit your registration certificate for review."
-    >
-      <h2>How claiming works</h2>
-      <ul>
-        <li>Find your existing profile, or tell us yours is missing.</li>
-        <li>Create an account and verify your email and mobile number.</li>
-        <li>Upload your registration certificate and a photo ID. Documents stay private.</li>
-        <li>Our verification team checks your details against the official register.</li>
-        <li>Once approved, you can manage your profile, practice locations and hours.</li>
-      </ul>
-      <p>
-        Every claim receives a reference number such as DDM-CLM-2026-000123 so you can follow its
-        progress.
-      </p>
-    </InfoPage>
+    <>
+      <PageHeader
+        title="Claim Your Profile"
+        intro="Take ownership of your DoctorDM profile so your qualifications, registration and practice details stay accurate."
+        breadcrumbs={[{ label: 'Claim Your Profile' }]}
+      >
+        <ClaimSteps current={0} />
+      </PageHeader>
+      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 lg:grid-cols-[1fr_340px]">
+        <section>
+          <Card className="p-6">
+            <h2 className="text-lg font-semibold">Find your profile</h2>
+            <form
+              action="/claim-profile/"
+              className="mt-4 grid gap-4 sm:grid-cols-[220px_1fr_auto] sm:items-end"
+            >
+              <FilterSelect
+                name="category"
+                label="Professional category"
+                value={sp.category}
+                anyLabel="Any category"
+                options={categories.map((c) => ({ value: c.slug, label: c.name }))}
+              />
+              <label className="block text-sm font-medium text-secondary">
+                Your name
+                <input
+                  name="q"
+                  defaultValue={sp.q}
+                  required
+                  placeholder="e.g. Ravi Example"
+                  className="mt-1.5 h-10 w-full rounded-md border border-input bg-card px-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                />
+              </label>
+              <Button type="submit">
+                <Search className="h-4 w-4" /> Search
+              </Button>
+            </form>
+          </Card>
+
+          {results && (
+            <div className="mt-6">
+              <h3 className="text-sm font-semibold text-muted-foreground">
+                {results.total} matching profile{results.total === 1 ? '' : 's'}
+              </h3>
+              <ul className="mt-3 space-y-3">
+                {results.items.map((p) => {
+                  const { name, isSample } = splitSampleName(p.fullName);
+                  const aff = p.affiliations[0];
+                  return (
+                    <li key={p.id}>
+                      <Card className="flex flex-wrap items-center gap-4 p-4">
+                        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft font-heading font-bold text-primary">
+                          {initials(p.fullName)}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {isSample && <SampleTag />}
+                            <VerificationBadge label={p.verificationLabel as VerificationLabel} />
+                          </div>
+                          <p className="mt-1 font-semibold text-secondary">{name}</p>
+                          <p className="text-sm text-muted-foreground">
+                            {[p.professionalTitle, aff?.branch?.address?.city.name]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </p>
+                        </div>
+                        {p.isClaimed ? (
+                          <span className="text-sm text-muted-foreground">Already claimed</span>
+                        ) : (
+                          <Button asChild>
+                            <Link href={`/claim-profile/${p.slug}/`}>This is me</Link>
+                          </Button>
+                        )}
+                      </Card>
+                    </li>
+                  );
+                })}
+              </ul>
+              {results.total === 0 && (
+                <Card className="p-6 text-sm text-muted-foreground">
+                  No profile matches. Check the spelling, or{' '}
+                  <Link
+                    href="/contact/?topic=missing-profile"
+                    className="font-semibold text-primary hover:underline"
+                  >
+                    tell us your profile is missing
+                  </Link>
+                  .
+                </Card>
+              )}
+            </div>
+          )}
+        </section>
+
+        <aside>
+          <Card className="p-6">
+            <h2 className="text-base font-semibold">How claiming works</h2>
+            <ul className="mt-4 space-y-4 text-sm">
+              {[
+                [Search, 'Find and select your profile.'],
+                [UserPlus, 'Create an account or log in, and verify your email.'],
+                [MailCheck, 'Enter your registration details and confirm your contact email.'],
+                [
+                  FileCheck2,
+                  'Upload your registration certificate and a photo ID. They stay private.',
+                ],
+                [ShieldCheck, 'Our team checks the official register and emails you the decision.'],
+              ].map(([Icon, text]) => {
+                const I = Icon as typeof Search;
+                return (
+                  <li key={text as string} className="flex gap-3 text-muted-foreground">
+                    <I className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                    {text as string}
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="mt-5 border-t border-border pt-4 text-xs text-muted-foreground">
+              Every claim gets a reference such as DDM-CLM-2026-000123. Claiming is free.
+            </p>
+          </Card>
+        </aside>
+      </div>
+    </>
   );
 }
