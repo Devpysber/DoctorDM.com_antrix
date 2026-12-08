@@ -1,14 +1,19 @@
 import type { Metadata } from 'next';
-import { InfoPage } from '@/components/info-page';
+import { LoginForm } from '@/components/auth-forms';
+import { AuthCard } from '@/components/form';
+import { safeNext } from '@/lib/safe-next';
 
-export const metadata: Metadata = { title: 'Log in' };
+export const metadata: Metadata = { title: 'Log in', robots: { index: false } };
 
-export default function LogInPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  const next = safeNext((await searchParams).next);
   return (
-    <InfoPage
-      title="Log in"
-      intro="Professional and institution accounts."
-      comingSoon="Accounts open together with profile claiming in the next release."
-    />
+    <AuthCard title="Log in" intro="For healthcare professionals, institutions and DoctorDM staff.">
+      <LoginForm next={next} />
+    </AuthCard>
   );
 }

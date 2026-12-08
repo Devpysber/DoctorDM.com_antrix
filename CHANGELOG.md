@@ -3,6 +3,16 @@
 All notable changes to DoctorDM 2.0 are recorded here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow milestones until the first release.
 
+## [Unreleased] — Milestone 2: profile claiming
+
+### Added
+
+- Accounts: sign up, sign in, sign out and email verification with 6-digit codes (`/api/v1/auth/*`). Argon2id passwords, http-only session cookie storing only a hash server-side, same-origin check on every write.
+- Doctor profile claims (PRD part 7): claimant flow from search to submission (`/api/v1/claims/*`), contact verification code, private document upload (PDF/JPEG/PNG, type checked from file content, 10 MB max), required registration certificate and government ID.
+- Staff review (`/api/v1/admin/claims/*`, permissions `claims.review` and `claims.documents.read`): queue with filters, side-by-side comparison, audited document viewing (`no-store`, `noindex`), approve / reject / request information / suspend. Approval runs in one transaction: verification record, owner access and the public label. Every status change writes `verification_events` and `audit_logs`.
+- Web pages: login, signup, verify email, claim search and claim form, My account with claim status and document upload, staff claim queue and review page.
+- Migration `20261208130000_accounts_and_codes`; `staff:create` CLI for local staff accounts; 18 API integration tests for the claim flow.
+
 ## [Unreleased] — Milestone 1: public website
 
 ### Added
