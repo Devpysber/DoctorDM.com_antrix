@@ -23,4 +23,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Changed
 
+- Database and storage passwords are no longer written in `docker-compose.yml`, the CI workflow or the setup script: they come from `.env` (`POSTGRES_PASSWORD`, `MINIO_ROOT_PASSWORD`), and CI uses a password-less throwaway container.
 - Local `doctordm` database role is a superuser in development only, so Prisma's shadow database can create extensions.

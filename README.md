@@ -38,7 +38,7 @@ git clone https://github.com/Devpysber/DoctorDM.com_antrix.git doctordm
 cd doctordm
 corepack enable
 pnpm install
-cp .env.example .env          # local-only defaults; never commit .env
+cp .env.example .env          # then pick a local POSTGRES_PASSWORD and use it in both URLs; never commit .env
 pnpm db:up                    # PostgreSQL 16 + PostGIS in Docker (creates doctordm_dev and doctordm_test)
 pnpm db:deploy                # apply migrations
 pnpm db:seed                  # reference data + clearly labelled [SAMPLE] records
@@ -50,7 +50,7 @@ Open <http://localhost:3000> (shows API status) and <http://localhost:4000/api/d
 ### Without Docker (Ubuntu/Debian)
 
 ```bash
-sudo bash scripts/db/setup-native.sh   # installs PostgreSQL 16 + PostGIS, creates role, databases and extensions
+sudo POSTGRES_PASSWORD=<your local password> bash scripts/db/setup-native.sh   # installs PostgreSQL 16 + PostGIS, creates role, databases and extensions
 ```
 
 On Windows, use Docker Desktop (recommended) or WSL2 with the script above.
