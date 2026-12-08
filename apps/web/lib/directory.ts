@@ -312,6 +312,20 @@ export async function listAuthoritiesForCategory(categoryId: string) {
     .sort((a, b) => (a.state === null ? -1 : b.state === null ? 1 : a.name.localeCompare(b.name)));
 }
 
+/** A clinic or hospital for the claim form, any type (PRD 8.4). */
+export async function getInstitutionForClaim(slug: string) {
+  return db.institution.findFirst({
+    where: { slug, ...PUBLIC },
+    include: {
+      branches: {
+        where: { deletedAt: null },
+        orderBy: { isMain: 'desc' },
+        include: { address: { include: { city: true } } },
+      },
+    },
+  });
+}
+
 /** Reference data for the new-listing form: categories, their councils and specialties. */
 export async function listNewListingOptions() {
   const [categories, links, specialties] = await Promise.all([

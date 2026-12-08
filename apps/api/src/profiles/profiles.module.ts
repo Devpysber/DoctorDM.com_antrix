@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { InstitutionsModule } from '../institutions/institutions.module';
 import {
   ProfessionalDashboardController,
   ProfileChangesAdminController,
@@ -6,6 +7,7 @@ import {
 import { ProfilesService } from './profiles.service';
 
 @Module({
+  imports: [InstitutionsModule],
   controllers: [ProfessionalDashboardController, ProfileChangesAdminController],
   providers: [ProfilesService],
 })

@@ -102,6 +102,27 @@ export class ProfessionalDashboardController {
     );
   }
 
+  /** Answer a clinic that listed this doctor. */
+  @Post(':id/affiliations/:affiliationId/:action')
+  @HttpCode(200)
+  decideAffiliation(
+    @CurrentAuth() a: AuthContext,
+    @Param('id') id: string,
+    @Param('affiliationId') affiliationId: string,
+    @Param('action') action: string,
+    @Req() req: AuthedRequest,
+  ) {
+    const parsed = z.enum(['confirm', 'decline']).safeParse(action);
+    if (!parsed.success) throw new BadRequestException('Unknown action.');
+    return this.profiles.decideAffiliation(
+      a,
+      uuid(id),
+      uuid(affiliationId),
+      parsed.data,
+      clientInfo(req),
+    );
+  }
+
   @Post(':id/change-requests')
   requestChange(
     @CurrentAuth() a: AuthContext,

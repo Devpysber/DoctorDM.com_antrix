@@ -14,6 +14,7 @@ import type {
   ProfileChangeRequestInput,
 } from '@doctordm/validation';
 import { AuditService } from '../audit/audit.service';
+import { INSTITUTION_FIELD_PATH, InstitutionsService } from '../institutions/institutions.service';
 import type { AuthContext } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -33,6 +34,7 @@ export class ProfilesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly institutions: InstitutionsService,
   ) {}
 
   // ── Owner dashboard ──────────────────────────────────────────────────────────
@@ -347,6 +349,9 @@ export class ProfilesService {
           where: { professionalId, institutionId: inst.id, status: { not: 'ENDED' } },
         });
         if (exists) throw new ConflictException('That place is already on your profile.');
+        // A claimed clinic confirms its own doctors; staff review only unclaimed listings.
+        if (inst.isClaimed)
+          return this.proposeToClaimedInstitution(auth, professionalId, inst, input, client);
         newValue = { institutionId: inst.id, label: inst.name, role: input.role ?? null };
         break;
       }
@@ -391,6 +396,91 @@ export class ProfilesService {
     });
   }
 
+  private async proposeToClaimedInstitution(
+    auth: AuthContext,
+    professionalId: string,
+    inst: { id: string; name: string },
+    input: Extract<ProfileChangeRequestInput, { kind: 'AFFILIATION_ADD' }>,
+    client: Client,
+  ) {
+    return this.prisma.db.$transaction(async (tx) => {
+      const link = await tx.professionalInstitution.create({
+        data: {
+          professionalId,
+          institutionId: inst.id,
+          role: input.role || null,
+          status: 'PROPOSED_BY_PROFESSIONAL',
+        },
+      });
+      await this.recordDirectChange(tx, auth, {
+        professionalId,
+        fieldPath: FIELD_PATH.AFFILIATION_ADD,
+        oldValue: null,
+        newValue: { institutionId: inst.id, label: inst.name, role: input.role ?? null },
+        note: 'Sent to the clinic to confirm.',
+      });
+      await this.audit.log(
+        {
+          actorId: auth.userId,
+          action: 'professional.affiliation_proposed',
+          entityType: 'professional_institution',
+          entityId: link.id,
+          after: { institutionId: inst.id, status: link.status },
+          ...client,
+        },
+        tx,
+      );
+      return { sentTo: 'INSTITUTION', id: link.id, status: link.status };
+    });
+  }
+
+  /** The doctor answers a clinic that listed them (PRD 8.5: both sides agree before it is public). */
+  async decideAffiliation(
+    auth: AuthContext,
+    professionalId: string,
+    affiliationId: string,
+    action: 'confirm' | 'decline',
+    client: Client,
+  ) {
+    await this.requireAccess(auth, professionalId);
+    return this.prisma.db.$transaction(async (tx) => {
+      const link = await tx.professionalInstitution.findFirst({
+        where: { id: affiliationId, professionalId, status: 'PROPOSED_BY_INSTITUTION' },
+        include: { institution: { select: { name: true } } },
+      });
+      if (!link) throw new NotFoundException('Request not found.');
+      const updated = await tx.professionalInstitution.update({
+        where: { id: link.id },
+        data:
+          action === 'confirm'
+            ? { status: 'CONFIRMED', confirmedAt: new Date() }
+            : { status: 'ENDED' },
+      });
+      await this.recordDirectChange(tx, auth, {
+        professionalId,
+        fieldPath: action === 'confirm' ? 'affiliations.confirmed' : 'affiliations.declined',
+        oldValue: { label: link.institution.name, status: link.status },
+        newValue: { label: link.institution.name, status: updated.status },
+      });
+      await this.audit.log(
+        {
+          actorId: auth.userId,
+          action:
+            action === 'confirm'
+              ? 'professional.affiliation_confirmed'
+              : 'professional.affiliation_declined',
+          entityType: 'professional_institution',
+          entityId: link.id,
+          before: { status: link.status },
+          after: { status: updated.status },
+          ...client,
+        },
+        tx,
+      );
+      return { id: updated.id, status: updated.status };
+    });
+  }
+
   async withdrawChange(
     auth: AuthContext,
     professionalId: string,
@@ -420,8 +510,14 @@ export class ProfilesService {
     const rows = await this.prisma.db.profileChangeRequest.findMany({
       where: {
         status,
-        professionalId: { not: null },
-        fieldPath: { in: Object.values(FIELD_PATH) },
+        OR: [
+          { professionalId: { not: null }, fieldPath: { in: Object.values(FIELD_PATH) } },
+          {
+            institutionId: { not: null },
+            fieldPath: { in: [INSTITUTION_FIELD_PATH.NAME, INSTITUTION_FIELD_PATH.IDENTIFIER_ADD] },
+          },
+          { branchId: { not: null }, fieldPath: INSTITUTION_FIELD_PATH.ADDRESS },
+        ],
       },
       orderBy: { createdAt: status === 'PENDING' ? 'asc' : 'desc' },
       take: 100,
@@ -441,11 +537,32 @@ export class ProfilesService {
             },
           },
         },
+        institution: {
+          select: {
+            id: true,
+            slug: true,
+            name: true,
+            type: true,
+            isSample: true,
+            identifiers: { select: { scheme: true, value: true } },
+          },
+        },
+        branch: {
+          select: {
+            name: true,
+            institution: {
+              select: { id: true, slug: true, name: true, type: true, isSample: true },
+            },
+          },
+        },
         requestedBy: { select: { fullName: true, email: true } },
         reviewedBy: { select: { fullName: true, email: true } },
       },
     });
     return rows.map((r) => ({
+      institution:
+        r.institution ?? (r.branch ? { ...r.branch.institution, identifiers: [] } : null),
+      branch: r.branch ? r.branch.name : null,
       ...this.presentChange(r, r.requestedBy),
       reviewedBy: r.reviewedBy?.fullName ?? r.reviewedBy?.email ?? null,
       professional: r.professional && {
@@ -467,8 +584,7 @@ export class ProfilesService {
   ) {
     return this.prisma.db.$transaction(async (tx) => {
       const request = await tx.profileChangeRequest.findUnique({ where: { id: requestId } });
-      if (!request || !request.professionalId)
-        throw new NotFoundException('Change request not found.');
+      if (!request) throw new NotFoundException('Change request not found.');
       if (request.status !== 'PENDING')
         throw new ConflictException('This change has already been decided.');
       if (request.requestedById === auth.userId)
@@ -477,7 +593,9 @@ export class ProfilesService {
       const value = (request.newValue ?? {}) as Record<string, unknown>;
       const status: ReviewStatus = input.action === 'APPROVE' ? 'APPROVED' : 'REJECTED';
 
-      if (status === 'APPROVED') {
+      if (status === 'APPROVED' && !professionalId) {
+        await this.institutions.applyApprovedChange(tx, auth, request, client);
+      } else if (status === 'APPROVED' && professionalId) {
         switch (request.fieldPath) {
           case FIELD_PATH.NAME: {
             const before = await tx.professional.findUniqueOrThrow({
@@ -558,7 +676,13 @@ export class ProfilesService {
   private async recordDirectChange(
     tx: Prisma.TransactionClient,
     auth: AuthContext,
-    c: { professionalId: string; fieldPath: string; oldValue: unknown; newValue: unknown },
+    c: {
+      professionalId: string;
+      fieldPath: string;
+      oldValue: unknown;
+      newValue: unknown;
+      note?: string;
+    },
   ) {
     await tx.profileChangeRequest.create({
       data: {
@@ -569,7 +693,7 @@ export class ProfilesService {
         requestedById: auth.userId,
         status: 'APPROVED',
         reviewedAt: new Date(),
-        decisionNote: 'Applied directly: this field is not verified.',
+        decisionNote: c.note ?? 'Applied directly: this field is not verified.',
       },
     });
   }

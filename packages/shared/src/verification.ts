@@ -65,3 +65,36 @@ export function deriveProfessionalLabel(input: {
   if (input.hasUnverifiedSubmittedInfo) return VerificationLabel.INFORMATION_SUBMITTED;
   return VerificationLabel.PROFILE_UNCLAIMED;
 }
+
+export interface InstitutionCheckSummary extends RegistrationCheckSummary {
+  /** What the reviewer confirmed, e.g. establishment_registration, institution_name, address. */
+  scope: readonly string[];
+  /** true when the check covered the whole institution, false when it covered one location. */
+  institutionLevel: boolean;
+}
+
+/**
+ * Public label for a clinic or hospital (PRD 6.4 and 8.3). A listing is "Registration Verified"
+ * only when a current check confirmed its establishment registration; a check of a single
+ * location's name or address makes it "Partially Verified".
+ */
+export function deriveInstitutionLabel(input: {
+  claimed: boolean;
+  claimUnderReview: boolean;
+  checks: InstitutionCheckSummary[];
+  now?: Date;
+}): VerificationLabel {
+  const now = input.now ?? new Date();
+  const confirmed = input.checks.filter((c) => c.result === VerificationResult.CONFIRMED);
+  const current = confirmed.filter((c) => c.expiresAt === null || c.expiresAt > now);
+  const wide = current.filter((c) => c.institutionLevel);
+
+  if (wide.some((c) => c.scope.includes('establishment_registration')))
+    return VerificationLabel.REGISTRATION_VERIFIED;
+  if (wide.length > 0) return VerificationLabel.PARTIALLY_VERIFIED;
+  if (confirmed.some((c) => c.institutionLevel)) return VerificationLabel.VERIFICATION_EXPIRED;
+  if (input.claimUnderReview) return VerificationLabel.CLAIM_UNDER_REVIEW;
+  if (current.length > 0) return VerificationLabel.PARTIALLY_VERIFIED;
+  if (input.claimed) return VerificationLabel.VERIFICATION_NOT_COMPLETED;
+  return VerificationLabel.PROFILE_UNCLAIMED;
+}

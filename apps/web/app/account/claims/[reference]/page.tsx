@@ -12,15 +12,19 @@ import { StatusPill } from '@/components/status-pill';
 import { CLAIM_STATUS_TEXT, DOCUMENT_TYPE_TEXT } from '@/lib/claim-status';
 import { api, ApiError } from '@/lib/client-api';
 import { track } from '@/lib/analytics';
-import { formatDateString, splitSampleName } from '@/lib/format';
+import { formatDateString, institutionHref, splitSampleName } from '@/lib/format';
 
 type Claim = {
   reference: string;
   status: string;
+  type: 'PROFESSIONAL' | 'INSTITUTION';
   /** True for a new-listing application (doctor was not listed before). */
   createsListing?: boolean;
-  requiredDocuments?: string[];
   professional: { fullName: string; slug: string } | null;
+  institution: { name: string; slug: string; type: string } | null;
+  requiredDocuments: string[];
+  designation: string | null;
+  submittedRegistrationDetails: string | null;
   submittedEmail: string;
   registrationAuthority: string | null;
   submittedRegistrationNumber: string | null;
@@ -36,7 +40,6 @@ const STEP_FOR_STATUS: Record<string, number> = {
   UNDER_REVIEW: 4,
   APPROVED: 5,
 };
-const REQUIRED = ['REGISTRATION_CERTIFICATE', 'GOVERNMENT_ID'];
 
 export default function ClaimStatusPage() {
   const { reference } = useParams<{ reference: string }>();
@@ -62,7 +65,17 @@ export default function ClaimStatusPage() {
   if (!claim) return <Card className="h-64 animate-pulse bg-muted" />;
 
   const status = CLAIM_STATUS_TEXT[claim.status];
-  const name = claim.professional ? splitSampleName(claim.professional.fullName).name : '';
+  const isInstitution = claim.type === 'INSTITUTION';
+  const name = claim.professional
+    ? splitSampleName(claim.professional.fullName).name
+    : claim.institution
+      ? splitSampleName(claim.institution.name).name
+      : '';
+  const publicHref = claim.professional
+    ? `/professional/${claim.professional.slug}/`
+    : claim.institution
+      ? institutionHref(claim.institution.type, claim.institution.slug)
+      : null;
 
   return (
     <div className="space-y-6">
@@ -77,17 +90,14 @@ export default function ClaimStatusPage() {
           <StatusPill status={claim.status} />
         </div>
         <p className="mt-1 text-muted-foreground">
-          Profile:{' '}
+          {isInstitution ? 'Listing' : 'Profile'}:{' '}
           {claim.professional && claim.createsListing && claim.status !== 'APPROVED' ? (
             <span className="font-medium text-secondary">
               {name} <span className="text-muted-foreground">(goes live once approved)</span>
             </span>
           ) : (
-            claim.professional && (
-              <Link
-                href={`/professional/${claim.professional.slug}/`}
-                className="font-medium text-primary hover:underline"
-              >
+            publicHref && (
+              <Link href={publicHref} className="font-medium text-primary hover:underline">
                 {name}
               </Link>
             )
@@ -144,9 +154,15 @@ export default function ClaimStatusPage() {
               <div>
                 <h2 className="text-lg font-semibold">Claim approved</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Your account now manages this profile. Profile editing opens with the professional
-                  dashboard.
+                  Your account now manages this {isInstitution ? 'listing' : 'profile'}.
                 </p>
+                <Button asChild size="sm" className="mt-3">
+                  <Link
+                    href={isInstitution ? '/dashboard/institution/' : '/dashboard/professional/'}
+                  >
+                    {isInstitution ? 'Open the clinic dashboard' : 'Open your dashboard'}
+                  </Link>
+                </Button>
               </div>
             </Card>
           )}
@@ -168,16 +184,33 @@ export default function ClaimStatusPage() {
           <Card className="p-6">
             <h2 className="text-base font-semibold">Submitted details</h2>
             <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
-              <div>
-                <dt className="text-xs text-muted-foreground">Registering council</dt>
-                <dd className="font-medium text-secondary">{claim.registrationAuthority}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted-foreground">Registration number</dt>
-                <dd className="font-mono font-medium text-secondary">
-                  {claim.submittedRegistrationNumber}
-                </dd>
-              </div>
+              {isInstitution ? (
+                <>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Designation</dt>
+                    <dd className="font-medium text-secondary">{claim.designation}</dd>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <dt className="text-xs text-muted-foreground">Registration details</dt>
+                    <dd className="font-medium text-secondary">
+                      {claim.submittedRegistrationDetails}
+                    </dd>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Registering council</dt>
+                    <dd className="font-medium text-secondary">{claim.registrationAuthority}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Registration number</dt>
+                    <dd className="font-mono font-medium text-secondary">
+                      {claim.submittedRegistrationNumber}
+                    </dd>
+                  </div>
+                </>
+              )}
               <div>
                 <dt className="text-xs text-muted-foreground">Contact email</dt>
                 <dd className="font-medium text-secondary">{claim.submittedEmail}</dd>
@@ -211,8 +244,12 @@ function DocumentsStep({ claim, onChange }: { claim: Claim; onChange: () => Prom
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const uploaded = new Set(claim.documents.map((d) => d.documentType));
-  const required = claim.requiredDocuments ?? REQUIRED;
+  const required = claim.requiredDocuments;
   const missing = required.filter((t) => !uploaded.has(t));
+  const hidden =
+    claim.type === 'INSTITUTION'
+      ? ['REGISTRATION_CERTIFICATE', 'DEGREE_CERTIFICATE']
+      : ['AUTHORISATION_LETTER', 'INSTITUTION_REGISTRATION'];
 
   async function upload(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -296,7 +333,7 @@ function DocumentsStep({ claim, onChange }: { claim: Claim; onChange: () => Prom
           Document type
           <Select name="documentType" defaultValue={missing[0] ?? 'OTHER'}>
             {Object.entries(DOCUMENT_TYPE_TEXT)
-              .filter(([k]) => !['AUTHORISATION_LETTER', 'INSTITUTION_REGISTRATION'].includes(k))
+              .filter(([k]) => !hidden.includes(k))
               .map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}

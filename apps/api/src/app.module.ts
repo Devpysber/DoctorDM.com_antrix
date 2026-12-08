@@ -6,6 +6,7 @@ import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
 import { ClaimsModule } from './claims/claims.module';
+import { InstitutionsModule } from './institutions/institutions.module';
 import { ProfilesModule } from './profiles/profiles.module';
 import { HealthModule } from './health/health.module';
 import { ImportsModule } from './imports/imports.module';
@@ -30,6 +31,7 @@ import { SeoModule } from './seo/seo.module';
     ProfilesModule,
     SeoModule,
     ImportsModule,
+    InstitutionsModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },

@@ -290,7 +290,8 @@ describe('Professional dashboard and profile changes (e2e)', () => {
       where: { professionalId: doctor.id },
     });
     const inst = await db.institution.findFirstOrThrow({
-      where: { id: { notIn: linked.map((l) => l.institutionId) } },
+      // An unclaimed listing: claimed clinics confirm their own doctors (institutions.e2e-spec.ts).
+      where: { id: { notIn: linked.map((l) => l.institutionId) }, isClaimed: false },
     });
     const qReq = await http()
       .post(`${base()}/change-requests`)

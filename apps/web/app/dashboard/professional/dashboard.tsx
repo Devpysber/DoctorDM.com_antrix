@@ -585,10 +585,40 @@ function HoursEditor({
             {affiliation.status === 'PROPOSED_BY_PROFESSIONAL' && ' · Waiting for confirmation'}
           </p>
         </div>
-        {!editing && (
-          <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-            {shown.length ? 'Edit hours' : 'Add hours'}
-          </Button>
+        {affiliation.status === 'PROPOSED_BY_INSTITUTION' ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm text-muted-foreground">
+              This clinic says you practise here.
+            </span>
+            {(['confirm', 'decline'] as const).map((action) => (
+              <Button
+                key={action}
+                size="sm"
+                variant={action === 'confirm' ? 'default' : 'outline'}
+                disabled={busy}
+                onClick={() =>
+                  void run(
+                    () =>
+                      api(
+                        `/me/professionals/${profileId}/affiliations/${affiliation.id}/${action}`,
+                        { method: 'POST' },
+                      ),
+                    action === 'confirm'
+                      ? `${affiliation.institution.name} is now on your profile.`
+                      : 'You declined the request.',
+                  )
+                }
+              >
+                {action === 'confirm' ? 'Confirm' : 'Decline'}
+              </Button>
+            ))}
+          </div>
+        ) : (
+          !editing && (
+            <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+              {shown.length ? 'Edit hours' : 'Add hours'}
+            </Button>
+          )
         )}
       </div>
       {!editing ? (
@@ -821,14 +851,21 @@ function AffiliationForm({
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!picked) return;
+    let sentTo = 'STAFF';
     const ok = await run(
-      () =>
-        api(`/me/professionals/${profileId}/change-requests`, {
+      async () => {
+        const r = await api<{ sentTo?: string }>(`/me/professionals/${profileId}/change-requests`, {
           method: 'POST',
           json: { kind: 'AFFILIATION_ADD', institutionId: picked.id, role: role || undefined },
-        }),
+        });
+        sentTo = r.sentTo ?? 'STAFF';
+      },
       `${splitSampleName(picked.name).name} was sent for review.`,
     );
+    if (ok && sentTo === 'INSTITUTION')
+      await onDone(
+        `${splitSampleName(picked.name).name} manages its own listing, so we asked the clinic to confirm.`,
+      );
     if (ok) {
       setPicked(null);
       setQ('');
