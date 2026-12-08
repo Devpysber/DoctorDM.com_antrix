@@ -3,6 +3,16 @@
 All notable changes to DoctorDM 2.0 are recorded here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow milestones until the first release.
 
+## [Unreleased] — Directory data: listing import
+
+### Added
+
+- Bulk listing importer (`pnpm db:import -- <files>`): reads Google Maps CSV and Bing Maps XLSX listing exports, keeps Indian healthcare establishments, cleans keyword-stuffed names, normalises phones (E.164), websites (tracking parameters removed), PIN code, state and city, and creates institutions with a main branch and address. Records are created `HIDDEN` unless `--publish` is given.
+- Provenance: a `record_sources` row per record (data source, listing id, collection date); new `import_batches` and `import_rows` tables keep every source row, its normalised form and outcome. Migration `20261208143147_import_staging`.
+- Dedupe: exact listing id, then phone, website domain or name within the same PIN code; near-identical names in one PIN code go to `duplicate_candidates` for staff. The same file is never imported twice unless `--force`. Claimed records are never edited by an import.
+- Not imported by design: ratings and review counts (PRD 17.6), photos, opening-hours text, scraped emails, non-healthcare businesses, listings outside India, and any file that is not a listing export (contact lists, ad leads and patient lists are refused by their columns).
+- Unit tests for normalisation (`pnpm --filter @doctordm/database test`) and an integration test of the importer with a `[SAMPLE]` fixture.
+
 ## [Unreleased] — Milestone 2: profile claiming
 
 ### Added
