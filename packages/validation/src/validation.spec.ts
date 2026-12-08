@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { normalizeIndianMobile, normalizeRegistrationNumber, slugify } from './normalize';
+import { directorySearchSchema, professionalClaimSchema } from './schemas';
+
+describe('normalisers', () => {
+  it('normalises registration numbers for matching', () => {
+    expect(normalizeRegistrationNumber(' mmc-2004/12 345 ')).toBe('MMC200412345');
+  });
+
+  it('normalises Indian mobiles to E.164', () => {
+    expect(normalizeIndianMobile('098200 12345')).toBe('+919820012345');
+    expect(normalizeIndianMobile('+91 98200-12345')).toBe('+919820012345');
+    expect(normalizeIndianMobile('12345')).toBeNull();
+    expect(normalizeIndianMobile('5820012345')).toBeNull();
+  });
+
+  it('slugifies names', () => {
+    expect(slugify('Dr. Anaïs  Rao, MD')).toBe('dr-anais-rao-md');
+  });
+});
+
+describe('schemas', () => {
+  it('rejects a claim without the declaration', () => {
+    const result = professionalClaimSchema.safeParse({
+      type: 'PROFESSIONAL',
+      professionalId: '0b6a3c9e-5c1f-4a8e-9d55-2f9f3a7e1c01',
+      fullName: 'Sample Person',
+      categoryId: '0b6a3c9e-5c1f-4a8e-9d55-2f9f3a7e1c02',
+      email: 'Sample@Example.com',
+      mobile: '9820012345',
+      city: 'Mumbai',
+      registrationAuthorityId: '0b6a3c9e-5c1f-4a8e-9d55-2f9f3a7e1c03',
+      registrationNumber: '12345',
+      declarationAccepted: false,
+      privacyNoticeAccepted: true,
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('only offers neutral search orderings', () => {
+    expect(directorySearchSchema.safeParse({ sort: 'sponsored' }).success).toBe(false);
+    expect(directorySearchSchema.parse({}).sort).toBe('relevance');
+  });
+});

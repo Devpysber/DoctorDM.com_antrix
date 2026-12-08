@@ -1,0 +1,8 @@
+pnpm-lock.yaml
+PRD.md
+generated/
+.next/
+dist/
+coverage/
+**/migrations/**/*.sql
+apps/web/next-env.d.ts

@@ -1,0 +1,10 @@
+{
+  "extends": "@doctordm/config/tsconfig.nest.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist",
+    "baseUrl": ".",
+    "types": ["node", "jest"]
+  },
+  "include": ["src", "test"]
+}

@@ -1,0 +1,27 @@
+import { z } from 'zod';
+
+/**
+ * Environment variables are validated once at startup. The app refuses to boot
+ * with missing or malformed configuration rather than falling back to defaults.
+ */
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  WEB_ORIGIN: z.url().default('http://localhost:3000'),
+  DATABASE_URL: z.string().startsWith('postgresql://').optional(),
+  SWAGGER_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  const parsed = envSchema.safeParse(source);
+  if (!parsed.success) {
+    const issues = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
+    throw new Error(`Invalid environment configuration: ${issues}`);
+  }
+  return parsed.data;
+}

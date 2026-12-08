@@ -1,0 +1,45 @@
+# User flows
+
+Flows from PRD parts 5–8, as they map onto the data model. Screens are built in later milestones.
+
+## 1. Patient finds a professional (public, no login)
+
+1. Search by name, specialty, city/locality or "near me" (PostGIS distance).
+2. Results are ordered by relevance, distance or name only. No paid placement.
+3. Profile shows: name, category, qualifications, registrations (authority + number), affiliations by branch,
+   the derived verification label, **what was checked and when**, and the standard disclaimer.
+4. "Report incorrect information" creates an `information_reports` row (no login needed; rate limited).
+
+## 2. Professional claims a profile
+
+```
+DRAFT → SUBMITTED → PENDING_CONTACT_VERIFICATION → AWAITING_DOCUMENTS → UNDER_REVIEW
+                                                                 ↘ ADDITIONAL_INFORMATION_REQUIRED ↗
+UNDER_REVIEW → APPROVED | REJECTED        APPROVED ⇄ SUSPENDED        any pre-decision state → WITHDRAWN
+```
+
+1. Find own profile → "Claim this profile" (or "My profile is not listed" → new record proposal).
+2. Create account (email + password) and accept the declaration and privacy notice (timestamps stored on the claim).
+3. Verify email/mobile with a one-time code → `contact_verified_at`.
+4. Upload registration certificate and ID (PDF/JPEG/PNG, ≤ 10 MB, private storage, virus scan).
+5. Staff review compares the submission with the official register; each check is a `verification_records` row.
+6. On `APPROVED`, in one transaction: create the `OWNER` access row, set `is_claimed`, re-derive the label,
+   append `verification_events` and `audit_logs`. On `REJECTED`, the reason is recorded and the claimant is told.
+7. Documents are deleted after the retention period (`delete_after`).
+
+## 3. Institution claims a listing
+
+Same state machine with `type = INSTITUTION`. Evidence: authorisation letter plus registration (e.g. clinical
+establishment registration, HFR ID). Approval creates an `institution_account_users` `OWNER` row. The owner can invite
+`ADMIN`/`EDITOR` users, optionally limited to one branch.
+
+## 4. Account holder edits a profile
+
+- Low-risk fields (about, hours, photo) publish directly and are audited.
+- Sensitive fields (name, registration, qualifications, affiliations) create `profile_change_requests` for staff review.
+- An institution can propose an affiliation; the professional confirms it (`PROPOSED_BY_INSTITUTION → CONFIRMED`).
+
+## 5. Staff operations
+
+Verification queue, duplicate review and merge (`duplicate_candidates` → `record_merges`, old slugs redirected),
+information reports, privacy requests. Every action needs a permission from the staff role and is audited.

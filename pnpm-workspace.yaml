@@ -1,0 +1,18 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+onlyBuiltDependencies:
+  - '@prisma/engines'
+  - 'prisma'
+  - 'argon2'
+  - '@swc/core'
+  - 'esbuild'
+  - 'sharp'
+  - 'unrs-resolver'
+  - '@nestjs/core'
+
+# Telemetry and optional native watchers: never run their install scripts.
+ignoredBuiltDependencies:
+  - '@scarf/scarf'
+  - '@parcel/watcher'
