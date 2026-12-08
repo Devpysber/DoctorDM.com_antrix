@@ -18,6 +18,14 @@ point this at doctordm.com or any production system.**
 
 ## Build and deploy
 
+### From Git (Hostinger Node.js Git deploy)
+
+Root directory `.`, package manager `pnpm`, Node.js 22, app type `express`,
+build script `staging:build`, entry file `scripts/staging/server.mjs`.
+The build runs migrations and the sample seed into the snapshot; nothing else is needed.
+
+### As an uploaded archive
+
 ```bash
 bash scripts/staging/build-preview.sh   # -> dist/staging-preview.zip
 ```

@@ -14,12 +14,17 @@ import { postgis } from '@electric-sql/pglite-postgis';
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DB_PORT = Number(process.env.PREVIEW_DB_PORT ?? 54329);
 
-const snapshot = fs.readFileSync(path.join(here, 'data/doctordm-sample.tar.gz'));
+// Two layouts: the uploaded bundle (server.mjs sits next to apps/web/server.js) or an
+// in-place Git build (scripts/staging/server.mjs, standalone output under apps/web/.next).
+const appRoot = fs.existsSync(path.join(here, 'apps/web/server.js'))
+  ? here
+  : path.resolve(here, '../../apps/web/.next/standalone');
+const snapshot = fs.readFileSync(path.join(appRoot, 'data/doctordm-sample.tar.gz'));
 const db = await PGlite.create({
   loadDataDir: new Blob([snapshot]),
   extensions: { postgis, pg_trgm },
@@ -39,4 +44,4 @@ process.env.NEXT_PUBLIC_ALLOW_INDEXING = 'false';
 process.env.PORT ??= '3000';
 process.env.HOSTNAME = process.env.PREVIEW_HOSTNAME ?? '0.0.0.0';
 
-await import('./apps/web/server.js');
+await import(pathToFileURL(path.join(appRoot, 'apps/web/server.js')).href);
