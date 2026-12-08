@@ -93,13 +93,43 @@ export function findInitialData(dataRoot) {
       }
     }
   }
-  return found.find((f) => {
+  const isFile = (f) => {
     try {
       return fs.statSync(f).isFile();
     } catch {
       return false;
     }
-  });
+  };
+  return found.find(isFile) ?? searchHome(path.dirname(dataRoot), isFile);
+}
+
+/** Last resort: the file uploaded somewhere else under the home folder (a few levels deep). */
+function searchHome(home, isFile) {
+  const names = new Set(['initial.tar.gz', 'ddm-initial-data.tar.gz']);
+  const skip = new Set(['node_modules', 'hbuilds', 'backups', 'pgdata', 'wp-content', 'vendor']);
+  const walk = (dir, depth) => {
+    let entries = [];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return undefined;
+    }
+    for (const e of entries) {
+      const full = path.join(dir, e.name);
+      if (e.isFile() && names.has(e.name) && isFile(full) && fs.statSync(full).size > 1e6) {
+        console.log(`Found initial data at ${full}`);
+        return full;
+      }
+    }
+    if (depth === 0) return undefined;
+    for (const e of entries) {
+      if (!e.isDirectory() || e.name.startsWith('.') || skip.has(e.name)) continue;
+      const hit = walk(path.join(dir, e.name), depth - 1);
+      if (hit) return hit;
+    }
+    return undefined;
+  };
+  return walk(home, 4);
 }
 
 export function preparePersistentDatabase({ dataRoot, migrationsDir }) {
