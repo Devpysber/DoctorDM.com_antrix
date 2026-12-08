@@ -167,6 +167,56 @@ describe('Professional dashboard and profile changes (e2e)', () => {
     expect(ok.body.consultationHours).toEqual({ 'mon-fri': '10:00-14:00', sun: 'closed' });
   });
 
+  it("records online consultation as a fact with the doctor's own https link", async () => {
+    await http()
+      .put(`${base()}/online-consultation`)
+      .set('Cookie', stranger)
+      .send({ modes: ['VIDEO'] })
+      .expect(404);
+    for (const bookingUrl of [
+      'http://insecure.example',
+      'javascript:alert(1)',
+      'https://u:p@x.example',
+    ]) {
+      await http()
+        .put(`${base()}/online-consultation`)
+        .set('Cookie', owner)
+        .send({ modes: ['VIDEO'], bookingUrl })
+        .expect(400);
+    }
+    await http()
+      .put(`${base()}/online-consultation`)
+      .set('Cookie', owner)
+      .send({ modes: ['TELEPATHY'] })
+      .expect(400);
+    const ok = await http()
+      .put(`${base()}/online-consultation`)
+      .set('Cookie', owner)
+      .send({ modes: ['VIDEO', 'PHONE', 'VIDEO'], bookingUrl: 'https://booking.example/dr' })
+      .expect(200);
+    expect(ok.body).toEqual({
+      modes: ['VIDEO', 'PHONE'],
+      bookingUrl: 'https://booking.example/dr',
+    });
+    const { body } = await http().get(base()).set('Cookie', owner).expect(200);
+    expect(body.profile).toMatchObject({
+      onlineConsultModes: ['VIDEO', 'PHONE'],
+      onlineConsultUrl: 'https://booking.example/dr',
+    });
+    // Turning it off clears the link too.
+    const off = await http()
+      .put(`${base()}/online-consultation`)
+      .set('Cookie', owner)
+      .send({ modes: [], bookingUrl: 'https://booking.example/dr' })
+      .expect(200);
+    expect(off.body).toEqual({ modes: [], bookingUrl: null });
+    expect(
+      await db.auditLog.count({
+        where: { entityId: doctor.id, action: 'professional.online_consultation_updated' },
+      }),
+    ).toBe(2);
+  });
+
   it('sends a name correction to review instead of applying it', async () => {
     const res = await http()
       .post(`${base()}/change-requests`)

@@ -98,6 +98,20 @@ These are hand-written in the first migration and covered by `packages/database/
 | User email stored lowercase                                            | CHECK                                                                                    |
 | Location point generated from latitude/longitude                       | generated `geography(Point,4326)` column + GIST index                                    |
 | Search vectors generated from names                                    | generated `tsvector` columns + GIN; trigram GIN on names                                 |
+| A new-listing application always targets a professional                | `claims_creates_listing_professional_chk`                                                |
+| Online consultation link is https and needs at least one mode          | `professionals_online_consult_url_chk`                                                   |
+
+### New-listing applications and online consultation (migrations `20261208200000`, `20261208201000`)
+
+- `claims.creates_listing` (boolean, default false). True when a doctor who was not listed applies for a listing.
+  The API creates the `professionals` row with `visibility = HIDDEN`, a primary specialty if given, and a
+  `record_sources` row pointing at the `OWNER_SUBMISSION` data source with the claim reference. Approval sets
+  `visibility = PUBLIC`; suspension hides it again. Such claims need a `DEGREE_CERTIFICATE` as well as the
+  registration certificate and photo ID.
+- `professionals.online_consult_modes` (`OnlineConsultMode[]`: `VIDEO`, `PHONE`, `CHAT`, default empty) and
+  `professionals.online_consult_url` (the professional's own https booking page). Informational only:
+  DoctorDM does not host, arrange or take payment for consultations (PRD 2.2). The public profile shows it only
+  when the label is `REGISTRATION_VERIFIED`.
 
 ## Sample data
 

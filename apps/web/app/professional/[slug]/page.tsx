@@ -15,6 +15,7 @@ import {
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { OnlineConsultCard } from '@/components/online-consult';
 import { TrackEvent } from '@/components/analytics';
 import { JsonLd } from '@/components/json-ld';
 import { Breadcrumbs } from '@/components/page-header';
@@ -298,6 +299,11 @@ export default async function ProfessionalPage({ params }: Props) {
         </div>
 
         <aside className="space-y-6">
+          <OnlineConsultCard
+            modes={p.onlineConsultModes}
+            bookingUrl={p.onlineConsultUrl}
+            verificationLabel={p.verificationLabel}
+          />
           {practice && (
             <Card className="overflow-hidden">
               <div className="bg-primary-soft px-6 py-4">

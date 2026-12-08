@@ -3,6 +3,22 @@
 All notable changes to DoctorDM 2.0 are recorded here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow milestones until the first release.
 
+## [Unreleased] — Doctor onboarding (Practo-style sign-up)
+
+### Added
+
+- `/professionals/` rewritten as a "For doctors" page: three-step get-started path, what you get, what we never do, and FAQs.
+- New-listing applications at `/claim-profile/new/` for doctors who are not on DoctorDM yet (`POST /api/v1/claims/new-listing`). The profile is created hidden, with `OWNER_SUBMISSION` provenance, and published only when staff approve. Registration certificate, degree certificate and photo ID are required, as on Practo.
+- Staff queue and review page mark new-listing applications.
+- Dashboard "Get your profile ready for patients" checklist with progress; profile completeness now counts the same steps.
+- Online consultation on the profile: doctors say whether they consult by video, phone or chat and link their own https booking page. Shown publicly only after registration is verified, with a note that DoctorDM does not arrange or take payment for consultations.
+- 11 integration tests and 6 unit tests.
+
+### Fixed
+
+- Dashboard verification card compared against `MATCHED`, which is not a verification result; it now uses `CONFIRMED`.
+- Regular claims can no longer target a hidden profile.
+
 ## [Unreleased] — Admin listing import wizard
 
 ### Added

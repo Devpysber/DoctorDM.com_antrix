@@ -311,3 +311,36 @@ export async function listAuthoritiesForCategory(categoryId: string) {
     }))
     .sort((a, b) => (a.state === null ? -1 : b.state === null ? 1 : a.name.localeCompare(b.name)));
 }
+
+/** Reference data for the new-listing form: categories, their councils and specialties. */
+export async function listNewListingOptions() {
+  const [categories, links, specialties] = await Promise.all([
+    db.professionalCategory.findMany({
+      orderBy: { sortOrder: 'asc' },
+      select: { id: true, name: true },
+    }),
+    db.registrationAuthorityCategory.findMany({
+      include: { authority: { include: { state: true } } },
+    }),
+    db.specialty.findMany({
+      orderBy: { name: 'asc' },
+      select: { id: true, name: true, categoryId: true },
+    }),
+  ]);
+  return {
+    categories: categories.map((c) => ({
+      ...c,
+      authorities: links
+        .filter((l) => l.categoryId === c.id)
+        .map((l) => ({
+          id: l.authority.id,
+          name: l.authority.name,
+          state: l.authority.state?.name ?? null,
+        }))
+        .sort((a, b) =>
+          a.state === null ? -1 : b.state === null ? 1 : a.name.localeCompare(b.name),
+        ),
+    })),
+    specialties,
+  };
+}

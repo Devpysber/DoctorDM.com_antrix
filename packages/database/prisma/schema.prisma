@@ -54,6 +54,14 @@ enum InstitutionAccessRole {
   EDITOR
 }
 
+/// How a professional says they consult remotely. Informational only: DoctorDM does not host,
+/// arrange or take payment for consultations (PRD 2.2 keeps telemedicine out of scope).
+enum OnlineConsultMode {
+  VIDEO
+  PHONE
+  CHAT
+}
+
 enum RegistrationStatus {
   ACTIVE
   SUSPENDED
@@ -471,26 +479,30 @@ model ProfessionalCategory {
 }
 
 model Professional {
-  id                String                   @id @default(uuid()) @db.Uuid
-  slug              String                   @unique
-  fullName          String                   @map("full_name")
-  professionalTitle String?                  @map("professional_title")
-  categoryId        String                   @map("category_id") @db.Uuid
-  about             String?
-  recordStatus      RecordStatus             @default(ACTIVE) @map("record_status")
-  visibility        Visibility               @default(PUBLIC)
-  isClaimed         Boolean                  @default(false) @map("is_claimed")
-  verificationLabel VerificationLabel        @default(PROFILE_UNCLAIMED) @map("verification_label")
-  lastConfirmedAt   DateTime?                @map("last_confirmed_at") @db.Timestamptz(6)
-  lastVerifiedAt    DateTime?                @map("last_verified_at") @db.Timestamptz(6)
-  mergedIntoId      String?                  @map("merged_into_id") @db.Uuid
+  id                 String                   @id @default(uuid()) @db.Uuid
+  slug               String                   @unique
+  fullName           String                   @map("full_name")
+  professionalTitle  String?                  @map("professional_title")
+  categoryId         String                   @map("category_id") @db.Uuid
+  about              String?
+  recordStatus       RecordStatus             @default(ACTIVE) @map("record_status")
+  visibility         Visibility               @default(PUBLIC)
+  isClaimed          Boolean                  @default(false) @map("is_claimed")
+  verificationLabel  VerificationLabel        @default(PROFILE_UNCLAIMED) @map("verification_label")
+  lastConfirmedAt    DateTime?                @map("last_confirmed_at") @db.Timestamptz(6)
+  lastVerifiedAt     DateTime?                @map("last_verified_at") @db.Timestamptz(6)
+  /// Remote consultation modes the professional offers through their own service. Empty = none.
+  onlineConsultModes OnlineConsultMode[]      @default([]) @map("online_consult_modes")
+  /// The professional's own booking page for online consultations (https only, CHECK in SQL).
+  onlineConsultUrl   String?                  @map("online_consult_url")
+  mergedIntoId       String?                  @map("merged_into_id") @db.Uuid
   /// True only for development sample records. Production seeding refuses these.
-  isSample          Boolean                  @default(false) @map("is_sample")
+  isSample           Boolean                  @default(false) @map("is_sample")
   /// Generated full-text search vector (see migration SQL).
-  searchVector      Unsupported("tsvector")? @default(dbgenerated()) @map("search_vector")
-  createdAt         DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
-  deletedAt         DateTime?                @map("deleted_at") @db.Timestamptz(6)
+  searchVector       Unsupported("tsvector")? @default(dbgenerated()) @map("search_vector")
+  createdAt          DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt          DateTime?                @map("deleted_at") @db.Timestamptz(6)
 
   category           ProfessionalCategory        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   mergedInto         Professional?               @relation("ProfessionalMerge", fields: [mergedIntoId], references: [id], onDelete: Restrict)
@@ -844,6 +856,9 @@ model Claim {
   decidedAt                    DateTime?                 @map("decided_at") @db.Timestamptz(6)
   decidedById                  String?                   @map("decided_by_id") @db.Uuid
   decisionReason               String?                   @map("decision_reason")
+  /// True when the claimant applied for a new listing (no existing profile). The professional
+  /// record stays HIDDEN until staff approve the application.
+  createsListing               Boolean                   @default(false) @map("creates_listing")
   createdAt                    DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                    DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
   professional                 Professional?             @relation(fields: [professionalId], references: [id], onDelete: Restrict)

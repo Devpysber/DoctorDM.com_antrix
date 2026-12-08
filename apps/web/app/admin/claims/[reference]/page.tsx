@@ -15,6 +15,7 @@ type ReviewClaim = {
   id: string;
   reference: string;
   status: string;
+  createsListing?: boolean;
   submittedFullName: string;
   submittedEmail: string;
   submittedMobile: string | null;
@@ -116,6 +117,13 @@ export default function ReviewClaimPage() {
           <h1 className="font-mono text-2xl font-bold">{claim.reference}</h1>
           <StatusPill status={claim.status} />
         </div>
+        {claim.createsListing && (
+          <p className="mt-3 rounded-md border border-primary/30 bg-primary-soft p-3 text-sm text-secondary">
+            <strong>New listing application.</strong> This doctor was not on DoctorDM before. The
+            profile below was created from their application and stays hidden until you approve.
+            Check the degree certificate as well as the registration.
+          </p>
+        )}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
