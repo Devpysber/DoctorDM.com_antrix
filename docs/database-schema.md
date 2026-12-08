@@ -1,0 +1,115 @@
+# Database schema
+
+Source of truth: [`packages/database/prisma/schema.prisma`](../packages/database/prisma/schema.prisma) and the SQL
+migrations in `packages/database/prisma/migrations/`. Update this file in the same pull request as any schema change.
+
+PostgreSQL 16 with `postgis`, `pg_trgm`, `citext`, `unaccent`. Every core table has a UUID primary key,
+`created_at` and `updated_at`; directory records and documents also have `deleted_at` (soft delete).
+
+## How the core entities relate
+
+```mermaid
+erDiagram
+  USER ||--o{ PROFESSIONAL_ACCOUNT_USER : "has access via"
+  USER ||--o{ INSTITUTION_ACCOUNT_USER : "has access via"
+  USER ||--o{ CLAIM : "submits"
+  PROFESSIONAL ||--o{ PROFESSIONAL_ACCOUNT_USER : "managed by"
+  INSTITUTION ||--o{ INSTITUTION_ACCOUNT_USER : "managed by"
+  INSTITUTION_BRANCH |o--o{ INSTITUTION_ACCOUNT_USER : "optionally scoped to"
+
+  PROFESSIONAL_CATEGORY ||--o{ PROFESSIONAL : "classifies"
+  PROFESSIONAL ||--o{ PROFESSIONAL_REGISTRATION : "holds"
+  REGISTRATION_AUTHORITY ||--o{ PROFESSIONAL_REGISTRATION : "issues"
+  PROFESSIONAL ||--o{ PROFESSIONAL_QUALIFICATION : "earned"
+  QUALIFICATION ||--o{ PROFESSIONAL_QUALIFICATION : "type of"
+  PROFESSIONAL ||--o{ PROFESSIONAL_SPECIALTY : "practises"
+  SPECIALTY ||--o{ PROFESSIONAL_SPECIALTY : "type of"
+
+  INSTITUTION ||--o{ INSTITUTION_BRANCH : "operates"
+  INSTITUTION ||--o{ INSTITUTION_IDENTIFIER : "identified by"
+  INSTITUTION_BRANCH }o--|| ADDRESS : "located at"
+  PROFESSIONAL ||--o{ PROFESSIONAL_INSTITUTION : "affiliated"
+  INSTITUTION ||--o{ PROFESSIONAL_INSTITUTION : "affiliates"
+  INSTITUTION_BRANCH |o--o{ PROFESSIONAL_INSTITUTION : "at branch"
+
+  CLAIM }o--o| PROFESSIONAL : "targets one of"
+  CLAIM }o--o| INSTITUTION : "targets one of"
+  CLAIM ||--o{ CLAIM_DOCUMENT : "evidence"
+  VERIFICATION_SOURCE ||--o{ VERIFICATION_RECORD : "checked against"
+  PROFESSIONAL_REGISTRATION |o--o{ VERIFICATION_RECORD : "subject (one of)"
+  PROFESSIONAL_QUALIFICATION |o--o{ VERIFICATION_RECORD : "subject (one of)"
+  INSTITUTION |o--o{ VERIFICATION_RECORD : "subject (one of)"
+  INSTITUTION_BRANCH |o--o{ VERIFICATION_RECORD : "subject (one of)"
+  CLAIM ||--o{ VERIFICATION_EVENT : "status history"
+```
+
+In words:
+
+- **Professional accounts.** A `users` row is a login only. It gets access to a professional record through
+  `professional_account_users` (role `OWNER` or `MANAGER`), created when a claim is approved. One active owner per record.
+- **Institution accounts.** Same pattern through `institution_account_users` (`OWNER`, `ADMIN`, `EDITOR`), optionally
+  limited to one branch. Institution access never grants edit rights on a professional's credentials.
+- **Branches.** An institution has one or more `institution_branches`, exactly one marked main. Each branch has its own
+  address (with a generated PostGIS point), hours and contacts. Departments and facilities attach to the whole
+  institution or to one branch.
+- **Registrations.** `professional_registrations` links a professional to a `registration_authorities` row
+  (NMC, a state council, DCI…). Uniqueness is `(authority_id, registration_number_normalized)`.
+- **Qualifications.** `professional_qualifications` links a professional to a `qualifications` row with institution,
+  year and its own verification status. A specialty can cite the qualification that supports it.
+- **Verification.** A `verification_records` row is one check of exactly one subject (a registration, a qualification,
+  an institution or a branch) against one `verification_sources` row, with a `scope` listing what was checked, a result,
+  the reviewer and an optional expiry. Public labels are derived from these rows. `verification_events` is the
+  append-only history of claim and verification status changes.
+
+## Tables by domain (45)
+
+| Domain                  | Tables                                                                                                                                                                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Identity and access     | `users`, `roles`, `permissions`, `role_permissions`, `user_roles`, `sessions`, `login_events`, `professional_account_users`, `institution_account_users`                                                                              |
+| Locations               | `countries`, `states`, `cities`, `localities`, `addresses`                                                                                                                                                                            |
+| Professionals           | `professional_categories`, `professionals`, `registration_authorities`, `registration_authority_categories`, `professional_registrations`, `qualifications`, `professional_qualifications`, `specialties`, `professional_specialties` |
+| Institutions            | `institutions`, `institution_identifiers`, `institution_branches`, `departments`, `institution_departments`, `facilities`, `institution_facilities`, `professional_institutions`                                                      |
+| Claims and verification | `claims`, `claim_documents`, `verification_sources`, `verification_records`, `verification_events`, `profile_change_requests`, `information_reports`                                                                                  |
+| Provenance and quality  | `data_sources`, `record_sources`, `duplicate_candidates`, `record_merges`, `slug_redirects`                                                                                                                                           |
+| Governance              | `audit_logs`, `consent_records`, `privacy_requests`, `support_tickets`, `notifications`, `system_settings`                                                                                                                            |
+
+Deferred to later milestones: subscriptions and billing (no ranking effect, ever), content/articles, reviews.
+
+## Database-level rules
+
+These are hand-written in the first migration and covered by `packages/database/test/constraints.int-spec.ts`.
+
+| Rule                                                                   | Mechanism                                                                                |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Registration number unique per authority, not globally                 | unique `(authority_id, registration_number_normalized)`                                  |
+| A claim targets exactly one record, matching its type                  | `claims_exactly_one_target_chk`                                                          |
+| Claim reference is `DDM-CLM-YYYY-NNNNNN`                               | `claims_reference_format_chk` + `claim_reference_seq`                                    |
+| One open claim per claimant per record                                 | partial unique indexes on non-final statuses                                             |
+| A verification record has exactly one subject and a non-empty scope    | `verification_records_exactly_one_subject_chk`, `…_scope_not_empty_chk`                  |
+| Change requests, reports, record sources target exactly one record     | `num_nonnulls(...) = 1` CHECKs                                                           |
+| One active owner per professional / institution                        | partial unique indexes `WHERE role = 'OWNER' AND revoked_at IS NULL`                     |
+| One main branch per institution                                        | partial unique index                                                                     |
+| One primary specialty per professional                                 | partial unique index                                                                     |
+| A branch reference cannot point to another institution's branch        | composite FK `(branch_id, institution_id)` → `institution_branches (id, institution_id)` |
+| Departments/facilities listed once per institution and once per branch | paired partial unique indexes                                                            |
+| Merges: never into self; `MERGED` status iff `merged_into_id` set      | CHECKs on `professionals` and `institutions`                                             |
+| Claim documents ≤ 10 MB and PDF/JPEG/PNG only                          | CHECKs on `claim_documents`                                                              |
+| `audit_logs` and `verification_events` are append-only                 | `forbid_mutation()` trigger on UPDATE/DELETE                                             |
+| User email stored lowercase                                            | CHECK                                                                                    |
+| Location point generated from latitude/longitude                       | generated `geography(Point,4326)` column + GIST index                                    |
+| Search vectors generated from names                                    | generated `tsvector` columns + GIN; trigram GIN on names                                 |
+
+## Sample data
+
+`pnpm db:seed` loads reference data (categories, authorities, qualifications, specialties, departments, facilities,
+verification sources, roles, permissions) and a small set of **sample** records: names start with `[SAMPLE]`,
+`is_sample = true`, registration numbers start with `SAMPLE-`, and each is linked to the `SAMPLE` data source.
+Sample users use a non-hash password value and cannot log in. The seed refuses to run when `NODE_ENV=production`.
+
+## Changing the schema
+
+1. Edit `schema.prisma`.
+2. `pnpm db:migrate` (creates a new migration; never edit an applied one).
+3. Add hand-written SQL to the new migration for rules Prisma cannot express, and check there is no drift:
+   `pnpm --filter @doctordm/database exec prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script`
+4. Add or update integration tests and this document.
