@@ -385,6 +385,7 @@ export class InstitutionsService {
     }
     return this.prisma.db.$transaction(async (tx) => {
       const before = await tx.institutionBranch.findUniqueOrThrow({ where: { id: branchId } });
+      if (sameJson(before.operatingHours, value)) return { operatingHours: value };
       await tx.institutionBranch.update({
         where: { id: branchId },
         data: { operatingHours: value ?? Prisma.DbNull },
@@ -902,6 +903,17 @@ export class InstitutionsService {
       },
     });
   }
+}
+
+/** Key-order-insensitive comparison for small JSON objects such as opening hours. */
+function sameJson(a: unknown, b: unknown): boolean {
+  const norm = (v: unknown) =>
+    v && typeof v === 'object'
+      ? JSON.stringify(
+          Object.entries(v as Record<string, unknown>).sort(([x], [y]) => x.localeCompare(y)),
+        )
+      : JSON.stringify(v ?? null);
+  return norm(a) === norm(b);
 }
 
 export function presentChange(

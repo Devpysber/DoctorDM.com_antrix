@@ -29,15 +29,38 @@ UNDER_REVIEW → APPROVED | REJECTED        APPROVED ⇄ SUSPENDED        any pr
 
 ## 3. Institution claims a listing
 
-Same state machine with `type = INSTITUTION`. Evidence: authorisation letter plus registration (e.g. clinical
-establishment registration, HFR ID). Approval creates an `institution_account_users` `OWNER` row. The owner can invite
-`ADMIN`/`EDITOR` users, optionally limited to one branch.
+Same state machine with `type = INSTITUTION`.
+
+1. The representative finds the listing on `/claim-profile/#clinic` or from "Claim this listing" on the public page,
+   and opens `/claim-profile/clinic/{slug}/`.
+2. They enter name, designation, official email, mobile and registration details, and confirm their authority.
+3. They verify the official email with a code, then upload an authorisation letter, the establishment registration
+   and a photo ID.
+4. Staff review it at `/admin/claims/{reference}/`, check the ABDM Health Facility Registry or the state register,
+   and record what matched. Approval creates an `institution_account_users` `OWNER` row and opens
+   `/dashboard/institution/`.
+
+Inviting `ADMIN`/`EDITOR` users (optionally limited to one branch) is supported by the data model and the API's
+permission checks; the invitation screen is a follow-up.
+
+### Clinic dashboard
+
+- Profile tips: a completeness checklist (description, timings, phone, departments, facilities, doctors, registration,
+  website).
+- Applied at once and audited: description, website, per-location phone, email and opening hours, departments and
+  facilities.
+- Doctors: confirm or decline doctors who ask to be listed; ask a doctor to confirm; remove a doctor who left. A link is
+  public only when both sides have agreed.
+- Reviewed by staff: listing name, new registration numbers, address corrections.
+- Not offered, by design: patient reviews, ratings or testimonials, paid placement, consultations and patient records.
 
 ## 4. Account holder edits a profile
 
 - Low-risk fields (about, hours, photo) publish directly and are audited.
 - Sensitive fields (name, registration, qualifications, affiliations) create `profile_change_requests` for staff review.
 - An institution can propose an affiliation; the professional confirms it (`PROPOSED_BY_INSTITUTION → CONFIRMED`).
+- A professional asking to join a claimed clinic creates `PROPOSED_BY_PROFESSIONAL`; the clinic confirms it. Requests to
+  unclaimed listings go to staff review.
 
 ## 5. Staff operations
 

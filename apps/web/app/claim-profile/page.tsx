@@ -1,14 +1,15 @@
 import { Button, Card, VerificationBadge } from '@doctordm/ui';
 import type { VerificationLabel } from '@doctordm/shared';
-import { FileCheck2, MailCheck, Search, ShieldCheck, UserPlus } from 'lucide-react';
+import { Building2, FileCheck2, MailCheck, Search, ShieldCheck, UserPlus } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { ClaimSteps } from '@/components/claim-steps';
 import { FilterSelect } from '@/components/filter-panel';
 import { PageHeader } from '@/components/page-header';
 import { SampleTag } from '@/components/sample-tag';
-import { listCategories, searchProfessionals } from '@/lib/directory';
-import { initials, splitSampleName } from '@/lib/format';
+import { listCategories, searchInstitutions, searchProfessionals } from '@/lib/directory';
+import { initials, institutionTypeText, splitSampleName } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
@@ -20,9 +21,14 @@ export const metadata: Metadata = {
 export default async function ClaimProfilePage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; category?: string }>;
+  searchParams: Promise<{ q?: string; category?: string; institution?: string; clinic?: string }>;
 }) {
   const sp = await searchParams;
+  // "Claim this listing" on a clinic or hospital page links here.
+  if (sp.institution && /^[a-z0-9-]{1,200}$/.test(sp.institution))
+    redirect(`/claim-profile/clinic/${sp.institution}/`);
+  const clinicQuery = sp.clinic?.trim();
+  const clinics = clinicQuery ? await searchInstitutions({ q: clinicQuery }) : null;
   const categories = await listCategories();
   const searched = Boolean(sp.q?.trim());
   const results = searched ? await searchProfessionals({ q: sp.q, category: sp.category }) : null;
@@ -120,6 +126,78 @@ export default async function ClaimProfilePage({
               )}
             </div>
           )}
+          <Card className="mt-6 p-6" id="clinic">
+            <h2 className="flex items-center gap-2 text-lg font-semibold">
+              <Building2 className="h-5 w-5 text-primary" /> Representing a clinic or hospital?
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Authorised representatives can claim their listing to manage timings, contact details,
+              departments, facilities and doctors from the clinic dashboard.
+            </p>
+            <form
+              action="/claim-profile/#clinic"
+              className="mt-4 grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end"
+            >
+              <label className="block text-sm font-medium text-secondary">
+                Clinic or hospital name
+                <input
+                  name="clinic"
+                  defaultValue={sp.clinic}
+                  required
+                  placeholder="e.g. Wellness Clinic"
+                  className="mt-1.5 h-10 w-full rounded-md border border-input bg-card px-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                />
+              </label>
+              <Button type="submit" variant="outline">
+                <Search className="h-4 w-4" /> Find listing
+              </Button>
+            </form>
+            {clinics && (
+              <ul className="mt-5 space-y-3">
+                {clinics.items.map((c) => {
+                  const { name, isSample } = splitSampleName(c.name);
+                  return (
+                    <li
+                      key={c.id}
+                      className="flex flex-wrap items-center gap-4 rounded-md border border-border p-4"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {isSample && <SampleTag />}
+                          <VerificationBadge label={c.verificationLabel as VerificationLabel} />
+                        </div>
+                        <p className="mt-1 font-semibold text-secondary">{name}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {[institutionTypeText(c.type), c.branches[0]?.address?.city.name]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </p>
+                      </div>
+                      {c.isClaimed ? (
+                        <span className="text-sm text-muted-foreground">Already claimed</span>
+                      ) : (
+                        <Button asChild>
+                          <Link href={`/claim-profile/clinic/${c.slug}/`}>Claim this listing</Link>
+                        </Button>
+                      )}
+                    </li>
+                  );
+                })}
+                {clinics.total === 0 && (
+                  <li className="text-sm text-muted-foreground">
+                    No listing matches. Check the spelling, or{' '}
+                    <Link
+                      href="/contact/?topic=missing-profile"
+                      className="font-semibold text-primary hover:underline"
+                    >
+                      tell us it is missing
+                    </Link>
+                    .
+                  </li>
+                )}
+              </ul>
+            )}
+          </Card>
         </section>
 
         <aside>

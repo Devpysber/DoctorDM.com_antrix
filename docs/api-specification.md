@@ -50,3 +50,38 @@ All routes need a session and an active `professional_account_users` row for the
 | POST   | `/api/v1/admin/profile-changes/{id}/decision`                        | `APPROVE` applies the change in the same transaction; `REJECT` needs a note |
 
 Every change, direct or reviewed, is a `profile_change_requests` row (old value, new value, requested by, reviewed by, status, dates, note) plus an `audit_logs` entry. Staff cannot decide their own requests.
+
+| Method | Path                                                                 | Description                                   |
+| ------ | -------------------------------------------------------------------- | --------------------------------------------- |
+| POST   | `/api/v1/me/professionals/{id}/affiliations/{affiliationId}/confirm` | Accept a clinic's request to list this doctor |
+| POST   | `/api/v1/me/professionals/{id}/affiliations/{affiliationId}/decline` | Decline it                                    |
+
+`AFFILIATION_ADD` for a **claimed** clinic creates a `PROPOSED_BY_PROFESSIONAL` link for the clinic to confirm (response `{ sentTo: "INSTITUTION" }`); for an unclaimed listing it goes to staff review as before.
+
+### Clinic and hospital claiming (PRD 8.4)
+
+| Method | Path                         | Description                                                                                                                                                         |
+| ------ | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/api/v1/claims/institution` | `institutionId, fullName, designation, officialEmail, mobile, registrationDetails, declarationOfAuthority, privacyNoticeAccepted`. Code sent to the official email. |
+
+The rest of the flow uses the claim routes above. Required documents: `AUTHORISATION_LETTER`, `INSTITUTION_REGISTRATION`, `GOVERNMENT_ID` (returned as `requiredDocuments`). On approval the reviewer records a source and scope from `establishment_registration`, `institution_name`, `address`, `representative_authority`; the API rejects doctor-only scopes. Approval writes an institution-level `verification_records` row and grants `OWNER`; suspension revokes every `institution_account_users` row for the listing. The public label comes from `deriveInstitutionLabel`: "Registration Verified" only when a current check confirmed the establishment registration.
+
+### Clinic dashboard (PRD 8.5 and part 12)
+
+All routes need a session and an active `institution_account_users` row; others get 404. Roles: `OWNER` and `ADMIN` do everything below, `EDITOR` keeps facts current (details, timings, contact, departments, facilities) but cannot manage doctors or request identity changes. A branch-scoped user sees and edits only that branch.
+
+| Method | Path                                                                           | Description                                                                                                   |
+| ------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/v1/me/institutions`                                                      | Listings the user manages                                                                                     |
+| GET    | `/api/v1/me/institutions/{id}`                                                 | Overview: label, last check, registrations, branches, departments, facilities, doctors, checklist, history    |
+| GET    | `/api/v1/me/institutions/{id}/options?q=`                                      | Department and facility lists; public doctors matching `q` not yet linked                                     |
+| PATCH  | `/api/v1/me/institutions/{id}/details`                                         | `about`, `website` (http/https only); applied at once                                                         |
+| PUT    | `/api/v1/me/institutions/{id}/branches/{branchId}/contact`                     | Official `phone`, `email`; applied at once                                                                    |
+| PUT    | `/api/v1/me/institutions/{id}/branches/{branchId}/hours`                       | `{ open24x7 }` or `{ hours: [{ days, hours }] }`; applied at once                                             |
+| PUT    | `/api/v1/me/institutions/{id}/services`                                        | Replace institution-wide `departmentIds` and `facilityIds` (reference lists only)                             |
+| POST   | `/api/v1/me/institutions/{id}/doctors`                                         | Propose a doctor (`PROPOSED_BY_INSTITUTION`); public only after the doctor confirms                           |
+| POST   | `/api/v1/me/institutions/{id}/doctors/{affiliationId}/{confirm\|decline\|end}` | Confirm or decline a doctor's request; end a link                                                             |
+| POST   | `/api/v1/me/institutions/{id}/change-requests`                                 | Staff-reviewed: `NAME`, `IDENTIFIER_ADD` (HFR ID, clinical establishment registration, NABH, NABL), `ADDRESS` |
+| POST   | `/api/v1/me/institutions/{id}/change-requests/{requestId}/withdraw`            | Withdraw a pending request                                                                                    |
+
+Institution changes appear in `/api/v1/admin/profile-changes` alongside professional ones. Institution access never edits a professional's name, registration or qualifications.

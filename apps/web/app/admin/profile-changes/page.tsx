@@ -7,7 +7,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { ChangeStatus } from '@/components/change-status';
 import { FormError, TextInput } from '@/components/form';
 import { api, ApiError } from '@/lib/client-api';
-import { formatDateString, professionalHref, splitSampleName } from '@/lib/format';
+import {
+  formatDateString,
+  institutionHref,
+  institutionTypeText,
+  professionalHref,
+  splitSampleName,
+} from '@/lib/format';
 import { changeFieldText, changeValueText } from '@/lib/profile-changes';
 
 type Row = {
@@ -26,6 +32,13 @@ type Row = {
     fullName: string;
     registrations: { registrationNumber: string; authority: string }[];
   } | null;
+  institution: {
+    slug: string;
+    name: string;
+    type: string;
+    identifiers: { scheme: string; value: string }[];
+  } | null;
+  branch: string | null;
 };
 
 const FILTERS = [
@@ -134,6 +147,25 @@ function ChangeCard({ row, onDecided }: { row: Row; onDecided: () => void }) {
             <Link href={professionalHref(p.slug)} className="text-lg font-semibold hover:underline">
               {splitSampleName(p.fullName).name}
             </Link>
+          )}
+          {row.institution && (
+            <Link
+              href={institutionHref(row.institution.type, row.institution.slug)}
+              className="text-lg font-semibold hover:underline"
+            >
+              {splitSampleName(row.institution.name).name}
+            </Link>
+          )}
+          {row.institution && (
+            <p className="text-sm text-muted-foreground">
+              {[
+                institutionTypeText(row.institution.type),
+                row.branch && `Location: ${row.branch}`,
+                ...row.institution.identifiers.map((x) => `${x.scheme} ${x.value}`),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
           )}
           {p && p.registrations.length > 0 && (
             <p className="text-sm text-muted-foreground">

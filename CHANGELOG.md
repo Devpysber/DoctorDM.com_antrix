@@ -3,6 +3,25 @@
 All notable changes to DoctorDM 2.0 are recorded here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow milestones until the first release.
 
+## [Unreleased] — Clinic and hospital claiming, and the clinic dashboard
+
+### Added
+
+- Clinic and hospital claiming by authorised representatives (PRD 8.4): `/claim-profile/clinic/{slug}/`, a clinic search on `/claim-profile/`, `POST /claims/institution`, institution-specific documents and reviewer checks, and an institution-aware staff review page.
+- Clinic dashboard at `/dashboard/institution/` (PRD 8.5, part 12): listing status and completeness, improvement tips, description and website, per-location timings and contact, departments and facilities, doctors (confirm, decline, invite, remove), verification summary, staff-reviewed name, registration and address corrections, and change history.
+- `deriveInstitutionLabel` in `@doctordm/shared`.
+- Doctors can confirm or decline a clinic's request from the professional dashboard.
+- 18 integration tests (`institutions.e2e-spec.ts`) and 5 unit tests.
+
+### Changed
+
+- A doctor asking to join a claimed clinic is now confirmed by the clinic instead of staff.
+- Staff profile-change queue shows institution changes.
+
+### Not included, by design
+
+- Patient reviews, ratings, replies or testimonials (product owner decision; PRD 17.6), paid visibility (PRD 17.2), online consultations and patient records (PRD 2.2).
+
 ## [Unreleased] — Milestone 5 (part): professional dashboard
 
 ### Added

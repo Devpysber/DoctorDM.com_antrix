@@ -12,19 +12,27 @@ type ClaimRow = {
   reference: string;
   status: string;
   createdAt: string;
+  type: 'PROFESSIONAL' | 'INSTITUTION';
   professional: { fullName: string; slug: string } | null;
+  institution: { name: string; slug: string } | null;
 };
 
 export default function AccountPage() {
   const router = useRouter();
   const [me, setMe] = useState<Me | null>();
   const [claims, setClaims] = useState<ClaimRow[]>([]);
+  const [listings, setListings] = useState(0);
 
   useEffect(() => {
     void getMe().then(async (m) => {
       if (!m) return router.replace('/login/?next=/account/');
       setMe(m);
-      setClaims(await api<ClaimRow[]>('/claims/mine'));
+      const [c, l] = await Promise.all([
+        api<ClaimRow[]>('/claims/mine'),
+        api<unknown[]>('/me/institutions'),
+      ]);
+      setClaims(c);
+      setListings(l.length);
     });
   }, [router]);
 
@@ -55,7 +63,12 @@ export default function AccountPage() {
               <Link href="/admin/profile-changes/">Profile changes</Link>
             </Button>
           )}
-          {claims.some((c) => c.status === 'APPROVED') && (
+          {listings > 0 && (
+            <Button asChild>
+              <Link href="/dashboard/institution/">Clinic dashboard</Link>
+            </Button>
+          )}
+          {claims.some((c) => c.status === 'APPROVED' && c.type === 'PROFESSIONAL') && (
             <Button asChild>
               <Link href="/dashboard/professional/">My dashboard</Link>
             </Button>
@@ -92,7 +105,11 @@ export default function AccountPage() {
                 >
                   <span className="font-mono text-sm text-secondary">{c.reference}</span>
                   <span className="flex-1 text-sm">
-                    {c.professional ? splitSampleName(c.professional.fullName).name : ''}
+                    {c.professional
+                      ? splitSampleName(c.professional.fullName).name
+                      : c.institution
+                        ? splitSampleName(c.institution.name).name
+                        : ''}
                   </span>
                   <StatusPill status={c.status} />
                 </Link>

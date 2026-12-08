@@ -9,7 +9,12 @@ import { Field, FormError, Select, TextInput } from '@/components/form';
 import { StatusPill } from '@/components/status-pill';
 import { CLAIM_STATUS_TEXT, DOCUMENT_TYPE_TEXT } from '@/lib/claim-status';
 import { api, ApiError } from '@/lib/client-api';
-import { formatDateString, splitSampleName } from '@/lib/format';
+import {
+  formatDateString,
+  institutionHref,
+  institutionTypeText,
+  splitSampleName,
+} from '@/lib/format';
 
 type ReviewClaim = {
   id: string;
@@ -20,6 +25,26 @@ type ReviewClaim = {
   submittedMobile: string | null;
   submittedCity: string | null;
   submittedRegistrationNumber: string | null;
+  type: 'PROFESSIONAL' | 'INSTITUTION';
+  designation: string | null;
+  submittedRegistrationDetails: string | null;
+  institution: {
+    name: string;
+    slug: string;
+    type: string;
+    identifiers: { scheme: string; value: string }[];
+    branches: {
+      name: string;
+      phone: string | null;
+      email: string | null;
+      address: {
+        line1: string;
+        postalCode: string;
+        city: { name: string };
+        state: { name: string };
+      } | null;
+    }[];
+  } | null;
   contactVerifiedAt: string | null;
   decisionReason: string | null;
   registrationAuthority: { name: string; code: string } | null;
@@ -51,18 +76,33 @@ type ReviewClaim = {
   }[];
 };
 
-/** Sources a reviewer can record (reference data from the seed). */
-const SOURCES = [
-  ['NMC_IMR', 'NMC Indian Medical Register'],
-  ['DCI_REGISTER', 'Dental Council of India register'],
-  ['CLAIM_DOCUMENTS', 'Documents submitted with the claim'],
-  ['SAMPLE_SOURCE', '[SAMPLE] Development data — not a real source'],
-] as const;
-const SCOPES = [
-  ['registration_number', 'Registration number'],
-  ['name', 'Name'],
-  ['authority', 'Registering council'],
-] as const;
+/** Sources a reviewer can record (reference data from the seed), per claim type. */
+const SOURCES = {
+  PROFESSIONAL: [
+    ['NMC_IMR', 'NMC Indian Medical Register'],
+    ['DCI_REGISTER', 'Dental Council of India register'],
+    ['CLAIM_DOCUMENTS', 'Documents submitted with the claim'],
+    ['SAMPLE_SOURCE', '[SAMPLE] Development data — not a real source'],
+  ],
+  INSTITUTION: [
+    ['ABDM_HFR', 'ABDM Health Facility Registry'],
+    ['CLAIM_DOCUMENTS', 'Documents submitted with the claim'],
+    ['SAMPLE_SOURCE', '[SAMPLE] Development data — not a real source'],
+  ],
+} as const;
+const SCOPES = {
+  PROFESSIONAL: [
+    ['registration_number', 'Registration number'],
+    ['name', 'Name'],
+    ['authority', 'Registering council'],
+  ],
+  INSTITUTION: [
+    ['establishment_registration', 'Establishment registration'],
+    ['institution_name', 'Institution name'],
+    ['address', 'Address'],
+    ['representative_authority', "Representative's authority to act"],
+  ],
+} as const;
 
 export default function ReviewClaimPage() {
   const { reference } = useParams<{ reference: string }>();
@@ -120,46 +160,49 @@ export default function ReviewClaimPage() {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
         <div className="space-y-6">
-          <Card className="p-6">
-            <h2 className="text-lg font-semibold">Submitted details vs. the profile</h2>
-            <table className="mt-4 w-full text-sm">
-              <thead className="text-left text-xs uppercase tracking-wide text-muted-foreground">
-                <tr>
-                  <th className="pb-2 font-medium">Field</th>
-                  <th className="pb-2 font-medium">Claimant submitted</th>
-                  <th className="pb-2 font-medium">Profile on DoctorDM</th>
-                  <th className="pb-2" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                <Row
-                  label="Name"
-                  a={claim.submittedFullName}
-                  b={p ? splitSampleName(p.fullName).name : '—'}
-                  ok={nameMatches}
-                />
-                <Row
-                  label="Council"
-                  a={claim.registrationAuthority?.name}
-                  b={listed.map((r) => r.authority.name).join(', ') || 'None listed'}
-                  ok={numberMatches}
-                />
-                <Row
-                  label="Registration no."
-                  a={claim.submittedRegistrationNumber}
-                  b={listed.map((r) => r.registrationNumber).join(', ') || 'None listed'}
-                  ok={numberMatches}
-                  mono
-                />
-                <Row label="Category" a="—" b={p?.category.name} />
-                <Row label="City" a={claim.submittedCity} b="—" />
-              </tbody>
-            </table>
-            <p className="mt-4 flex items-start gap-2 rounded-md bg-muted p-3 text-xs text-muted-foreground">
-              <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />A match with the DoctorDM
-              profile is not verification. Check the official register and record it below.
-            </p>
-          </Card>
+          {claim.institution && <InstitutionCompare claim={claim} />}
+          {claim.professional && (
+            <Card className="p-6">
+              <h2 className="text-lg font-semibold">Submitted details vs. the profile</h2>
+              <table className="mt-4 w-full text-sm">
+                <thead className="text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <tr>
+                    <th className="pb-2 font-medium">Field</th>
+                    <th className="pb-2 font-medium">Claimant submitted</th>
+                    <th className="pb-2 font-medium">Profile on DoctorDM</th>
+                    <th className="pb-2" />
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  <Row
+                    label="Name"
+                    a={claim.submittedFullName}
+                    b={p ? splitSampleName(p.fullName).name : '—'}
+                    ok={nameMatches}
+                  />
+                  <Row
+                    label="Council"
+                    a={claim.registrationAuthority?.name}
+                    b={listed.map((r) => r.authority.name).join(', ') || 'None listed'}
+                    ok={numberMatches}
+                  />
+                  <Row
+                    label="Registration no."
+                    a={claim.submittedRegistrationNumber}
+                    b={listed.map((r) => r.registrationNumber).join(', ') || 'None listed'}
+                    ok={numberMatches}
+                    mono
+                  />
+                  <Row label="Category" a="—" b={p?.category.name} />
+                  <Row label="City" a={claim.submittedCity} b="—" />
+                </tbody>
+              </table>
+              <p className="mt-4 flex items-start gap-2 rounded-md bg-muted p-3 text-xs text-muted-foreground">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />A match with the DoctorDM
+                profile is not verification. Check the official register and record it below.
+              </p>
+            </Card>
+          )}
 
           <Card className="p-6">
             <h2 className="text-lg font-semibold">Documents</h2>
@@ -240,6 +283,58 @@ export default function ReviewClaimPage() {
         </aside>
       </div>
     </div>
+  );
+}
+
+function InstitutionCompare({ claim }: { claim: ReviewClaim }) {
+  const i = claim.institution!;
+  return (
+    <Card className="p-6">
+      <h2 className="text-lg font-semibold">Representative and listing</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        <Link
+          href={institutionHref(i.type, i.slug)}
+          className="font-medium text-primary hover:underline"
+          target="_blank"
+        >
+          {splitSampleName(i.name).name}
+        </Link>{' '}
+        · {institutionTypeText(i.type)}
+      </p>
+      <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
+        <Item k="Representative" v={`${claim.submittedFullName}, ${claim.designation ?? '—'}`} />
+        <Item k="Official email" v={claim.submittedEmail} />
+        <div className="sm:col-span-2">
+          <Item k="Registration details submitted" v={claim.submittedRegistrationDetails ?? '—'} />
+        </div>
+        <div className="sm:col-span-2">
+          <Item
+            k="Registrations on DoctorDM"
+            v={i.identifiers.map((x) => `${x.scheme}: ${x.value}`).join(', ') || 'None listed'}
+          />
+        </div>
+      </dl>
+      <h3 className="mt-5 text-sm font-semibold">Locations on DoctorDM</h3>
+      <ul className="mt-2 space-y-2 text-sm">
+        {i.branches.map((b) => (
+          <li key={b.name} className="rounded-md border border-border p-3">
+            <p className="font-medium text-secondary">{b.name}</p>
+            <p className="text-muted-foreground">
+              {b.address
+                ? `${splitSampleName(b.address.line1).name}, ${b.address.city.name}, ${b.address.state.name} ${b.address.postalCode}`
+                : 'No address'}
+              {b.phone && ` · ${b.phone}`}
+              {b.email && ` · ${b.email}`}
+            </p>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-4 flex items-start gap-2 rounded-md bg-muted p-3 text-xs text-muted-foreground">
+        <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
+        Check the establishment against the ABDM Health Facility Registry or the state register, and
+        confirm the authorisation letter names this person. Record what you checked below.
+      </p>
+    </Card>
   );
 }
 
@@ -365,7 +460,7 @@ function DecisionForm({ claim, onDone }: { claim: ReviewClaim; onDone: () => Pro
                 <option value="" disabled>
                   Choose the source
                 </option>
-                {SOURCES.map(([code, label]) => (
+                {SOURCES[claim.type].map(([code, label]) => (
                   <option key={code} value={code}>
                     {label}
                   </option>
@@ -375,7 +470,7 @@ function DecisionForm({ claim, onDone }: { claim: ReviewClaim; onDone: () => Pro
             <fieldset>
               <legend className="text-sm font-medium text-secondary">What matched</legend>
               <div className="mt-2 space-y-1.5">
-                {SCOPES.map(([v, l]) => (
+                {SCOPES[claim.type].map(([v, l]) => (
                   <label key={v} className="flex items-center gap-2 text-sm">
                     <input
                       type="checkbox"

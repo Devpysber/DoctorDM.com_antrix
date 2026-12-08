@@ -8,13 +8,15 @@ import { FormError } from '@/components/form';
 import { StatusPill } from '@/components/status-pill';
 import { CLAIM_STATUS_TEXT } from '@/lib/claim-status';
 import { api, ApiError } from '@/lib/client-api';
-import { formatDateString, splitSampleName } from '@/lib/format';
+import { formatDateString, institutionTypeText, splitSampleName } from '@/lib/format';
 
 type Row = {
   reference: string;
   status: string;
   submittedFullName: string;
+  type: 'PROFESSIONAL' | 'INSTITUTION';
   professional: { fullName: string; slug: string; category: { name: string } } | null;
+  institution: { name: string; slug: string; type: string } | null;
   registrationAuthority: string | null;
   submittedRegistrationNumber: string | null;
   documentCount: number;
@@ -96,14 +98,22 @@ function Queue() {
                   </td>
                   <td className="px-4 py-3">
                     {r.professional && splitSampleName(r.professional.fullName).name}
+                    {r.institution && splitSampleName(r.institution.name).name}
                     <span className="block text-xs text-muted-foreground">
                       {r.professional?.category.name}
+                      {r.institution && `${institutionTypeText(r.institution.type)} listing`}
                     </span>
                   </td>
                   <td className="px-4 py-3">{r.submittedFullName}</td>
                   <td className="px-4 py-3">
-                    {r.registrationAuthority}{' '}
-                    <span className="font-mono">{r.submittedRegistrationNumber}</span>
+                    {r.type === 'INSTITUTION' ? (
+                      <span className="text-muted-foreground">See claim</span>
+                    ) : (
+                      <>
+                        {r.registrationAuthority}{' '}
+                        <span className="font-mono">{r.submittedRegistrationNumber}</span>
+                      </>
+                    )}
                   </td>
                   <td className="px-4 py-3">{r.documentCount}</td>
                   <td className="px-4 py-3 text-muted-foreground">

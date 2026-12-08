@@ -48,7 +48,7 @@ export const DOCUMENT_TYPE_TEXT: Record<string, string> = {
   REGISTRATION_CERTIFICATE: 'Registration certificate',
   GOVERNMENT_ID: 'Photo ID (masked Aadhaar, PAN, passport or driving licence)',
   DEGREE_CERTIFICATE: 'Degree certificate',
-  AUTHORISATION_LETTER: 'Authorisation letter',
-  INSTITUTION_REGISTRATION: 'Institution registration',
+  AUTHORISATION_LETTER: "Authorisation letter (on the institution's letterhead)",
+  INSTITUTION_REGISTRATION: 'Establishment registration (certificate or ABDM facility ID)',
   OTHER: 'Other supporting document',
 };

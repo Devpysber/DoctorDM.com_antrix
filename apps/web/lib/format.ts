@@ -37,6 +37,9 @@ const SCOPE_TEXT: Record<string, string> = {
   name: 'name',
   authority: 'registering council',
   address: 'address',
+  establishment_registration: 'establishment registration',
+  institution_name: 'institution name',
+  representative_authority: "representative's authority",
 };
 export const scopeText = (scope: string[]) =>
   scope.map((s) => SCOPE_TEXT[s] ?? s.replace(/_/g, ' '));
