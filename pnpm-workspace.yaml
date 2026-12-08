@@ -11,3 +11,8 @@ onlyBuiltDependencies:
   - "sharp"
   - "unrs-resolver"
   - "@nestjs/core"
+
+# Telemetry and optional native watchers: never run their install scripts.
+ignoredBuiltDependencies:
+  - "@scarf/scarf"
+  - "@parcel/watcher"

@@ -14,3 +14,4 @@ generated/
 playwright-report/
 test-results/
 storage/
+openapi.json

@@ -11,3 +11,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - pnpm + Turborepo monorepo with shared TypeScript, ESLint and Prettier configuration (`packages/config`).
 - `packages/shared`: claim statuses and transitions (PRD 7.5), claim reference format (PRD 7.6), verification labels and derivation (PRD 6.4), staff and account roles.
 - `packages/validation`: Zod schemas for claims, search and pagination; normalisers for registration numbers, Indian mobiles, emails and slugs.
+- `apps/api`: NestJS 11 API with URI versioning (`/api/v1`), validated environment config, structured error responses, Helmet security headers, CORS for the web origin, baseline rate limiting, Zod validation pipe, `GET /api/v1/health`, Swagger UI at `/api/docs` and an OpenAPI export script. Unit tests (Jest + SWC) and e2e tests (Supertest).
