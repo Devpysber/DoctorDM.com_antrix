@@ -77,6 +77,7 @@ The data sources' `licence_notes` record that these are third-party extractions 
 Maps terms restrict copying Maps content, so legal review is recommended. The product owner chose on 8 Dec 2026 to publish imported records.
 Owners confirm and correct details through the claim flow. Showing a "View on Google Maps" link built from
 the stored listing id is a compliant way to point visitors to ratings and reviews without copying them.
+Profiles now do this, and can show Google reviews live from the Places API: see `docs/google-reviews.md`.
 
 ## Undoing an import
 

@@ -73,7 +73,11 @@ In words:
 | Provenance and quality  | `data_sources`, `record_sources`, `duplicate_candidates`, `record_merges`, `slug_redirects`, `import_batches`, `import_rows`                                                                                                          |
 | Governance              | `audit_logs`, `consent_records`, `privacy_requests`, `support_tickets`, `notifications`, `system_settings`                                                                                                                            |
 
-Deferred to later milestones: subscriptions and billing (no ranking effect, ever), content/articles, reviews.
+Deferred to later milestones: subscriptions and billing (no ranking effect, ever), content/articles, DoctorDM's own reviews.
+
+**Google place IDs.** `institution_branches.google_place_id` (unique, nullable) holds the Google Places place ID, the
+only Places content Google allows us to store; `google_place_checked_at` records the last lookup. Ratings and reviews
+are fetched live and never stored (`docs/google-reviews.md`). Migration `20261208193000_google_place_ids`.
 
 ## Database-level rules
 

@@ -16,6 +16,7 @@
     "migrate:status": "prisma migrate status",
     "seed": "tsx prisma/seed.ts",
     "import:listings": "tsx import/cli.ts",
+    "resolve:places": "tsx import/places-cli.ts",
     "test": "vitest run --config vitest.config.mts",
     "reset": "prisma migrate reset --force",
     "test:integration": "vitest run --config vitest.integration.config.mts",

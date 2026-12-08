@@ -7,7 +7,7 @@ import { db } from './db';
  * There is no field, parameter or join here that could boost a listing for payment.
  */
 
-const PUBLIC = { recordStatus: 'ACTIVE', visibility: 'PUBLIC', deletedAt: null } as const;
+export const PUBLIC = { recordStatus: 'ACTIVE', visibility: 'PUBLIC', deletedAt: null } as const;
 export const PAGE_SIZE = 12;
 
 // ── Reference data ────────────────────────────────────────────────────────────────
@@ -273,6 +273,11 @@ export async function getInstitution(slug: string, kind: InstitutionKind) {
           facilities: { include: { facility: true } },
         },
       },
+      recordSources: {
+        where: { sourceReference: { startsWith: 'google-cid:' } },
+        select: { sourceReference: true },
+        take: 1,
+      },
       affiliations: {
         where: { status: 'CONFIRMED', professional: PUBLIC },
         include: {
@@ -310,4 +315,13 @@ export async function listAuthoritiesForCategory(categoryId: string) {
       state: r.authority.state?.name ?? null,
     }))
     .sort((a, b) => (a.state === null ? -1 : b.state === null ? 1 : a.name.localeCompare(b.name)));
+}
+
+/** The Google place ID of a public institution branch, for the live Google reviews route. */
+export async function getBranchPlaceId(branchId: string): Promise<string | null> {
+  const b = await db.institutionBranch.findFirst({
+    where: { id: branchId, deletedAt: null, googlePlaceId: { not: null }, institution: PUBLIC },
+    select: { googlePlaceId: true },
+  });
+  return b?.googlePlaceId ?? null;
 }

@@ -3,6 +3,15 @@
 All notable changes to DoctorDM 2.0 are recorded here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow milestones until the first release.
 
+## [Unreleased] — Google reviews on clinic and hospital profiles
+
+### Added
+
+- Clinic and hospital profiles show a **Google reviews** card: Google rating, review count and up to five reviews with author name, photo and link, star rating, relative date, "Translated by Google" with the original text, Report and View on Google links, plus "All reviews on Google Maps" and "Write a review". Loaded live from the Places API when the card scrolls into view; nothing is cached or stored, and no review structured data is emitted.
+- `GET /api/google-reviews/:branchId/` (web app): public branches only, rate limited, `no-store`.
+- `pnpm db:resolve-places`: finds the Google place ID for each imported branch (CID match, else PIN code plus name), storing only the place ID. Migration `20261208193000_google_place_ids`.
+- Without a `GOOGLE_MAPS_SERVER_KEY`, profiles link to the listing on Google Maps instead. See `docs/google-reviews.md`.
+
 ## [Unreleased] — Directory data: listing import
 
 ### Added

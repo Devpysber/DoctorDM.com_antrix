@@ -706,29 +706,34 @@ model InstitutionIdentifier {
 
 /// Every institution has one or more branches; exactly one is main (partial unique index).
 model InstitutionBranch {
-  id                  String                    @id @default(uuid()) @db.Uuid
-  institutionId       String                    @map("institution_id") @db.Uuid
-  name                String
-  slug                String
-  isMain              Boolean                   @default(false) @map("is_main")
-  addressId           String?                   @map("address_id") @db.Uuid
-  phone               String?
-  email               String?
-  website             String?
+  id                   String                    @id @default(uuid()) @db.Uuid
+  institutionId        String                    @map("institution_id") @db.Uuid
+  name                 String
+  slug                 String
+  isMain               Boolean                   @default(false) @map("is_main")
+  addressId            String?                   @map("address_id") @db.Uuid
+  phone                String?
+  email                String?
+  website              String?
   /// e.g. {"mon":[["09:00","13:00"],["17:00","20:00"]], ...}
-  operatingHours      Json?                     @map("operating_hours")
-  recordStatus        RecordStatus              @default(ACTIVE) @map("record_status")
-  createdAt           DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
-  deletedAt           DateTime?                 @map("deleted_at") @db.Timestamptz(6)
-  institution         Institution               @relation(fields: [institutionId], references: [id], onDelete: Cascade)
-  address             Address?                  @relation(fields: [addressId], references: [id], onDelete: SetNull)
-  departments         InstitutionDepartment[]
-  facilities          InstitutionFacility[]
-  affiliations        ProfessionalInstitution[]
-  accountUsers        InstitutionAccountUser[]
-  verificationRecords VerificationRecord[]
-  changeRequests      ProfileChangeRequest[]
+  operatingHours       Json?                     @map("operating_hours")
+  /// Google Places place ID, the only Places content Google lets us store indefinitely. Used to
+  /// fetch Google ratings and reviews live; review content itself is never stored.
+  googlePlaceId        String?                   @unique @map("google_place_id")
+  /// When `pnpm db:resolve-places` last looked this branch up (set even when nothing matched).
+  googlePlaceCheckedAt DateTime?                 @map("google_place_checked_at") @db.Timestamptz(6)
+  recordStatus         RecordStatus              @default(ACTIVE) @map("record_status")
+  createdAt            DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt            DateTime?                 @map("deleted_at") @db.Timestamptz(6)
+  institution          Institution               @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  address              Address?                  @relation(fields: [addressId], references: [id], onDelete: SetNull)
+  departments          InstitutionDepartment[]
+  facilities           InstitutionFacility[]
+  affiliations         ProfessionalInstitution[]
+  accountUsers         InstitutionAccountUser[]
+  verificationRecords  VerificationRecord[]
+  changeRequests       ProfileChangeRequest[]
 
   @@unique([institutionId, slug])
   /// Lets child rows reference (branch, institution) together so a branch can never belong to a different institution.

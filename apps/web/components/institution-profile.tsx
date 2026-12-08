@@ -12,11 +12,13 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { GoogleReviews, GoogleReviewsLink } from '@/components/google-reviews';
 import { Breadcrumbs } from '@/components/page-header';
 import { Disclaimer, ProfileSection, ReportIncorrect } from '@/components/profile-parts';
 import { ProfessionalCard } from '@/components/professional-card';
 import { SampleTag } from '@/components/sample-tag';
 import { getInstitution, type InstitutionKind } from '@/lib/directory';
+import { googleMapsLink } from '@/lib/google-places';
 import {
   formatDate,
   formatHours,
@@ -66,6 +68,15 @@ export async function InstitutionProfile({ slug, kind }: { slug: string; kind: I
       ]),
     ).values(),
   ];
+
+  // Google reviews: live for the first location linked to a Google place, when a server key is
+  // configured; otherwise a plain link to the listing on Google Maps (from the imported CID).
+  const placeBranch = i.branches.find((b) => b.googlePlaceId);
+  const mapsUrl = googleMapsLink({
+    placeId: placeBranch?.googlePlaceId,
+    cid: i.recordSources[0]?.sourceReference?.slice('google-cid:'.length),
+  });
+  const liveReviews = !!placeBranch && !!process.env.GOOGLE_MAPS_SERVER_KEY;
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
@@ -171,6 +182,12 @@ export async function InstitutionProfile({ slug, kind }: { slug: string; kind: I
               </div>
             </ProfileSection>
           </div>
+
+          {liveReviews && placeBranch ? (
+            <GoogleReviews branchId={placeBranch.id} fallbackUrl={mapsUrl} />
+          ) : (
+            mapsUrl && <GoogleReviewsLink href={mapsUrl} />
+          )}
 
           <ProfileSection title="Affiliated professionals">
             {i.affiliations.length === 0 ? (
