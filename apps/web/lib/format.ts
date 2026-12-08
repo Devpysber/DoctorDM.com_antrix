@@ -71,3 +71,28 @@ export function formatDateString(iso: string): string {
     new Date(iso),
   );
 }
+
+/** A Google Maps search link for an address (opens the map app on phones). No API key needed. */
+export function directionsHref(parts: (string | null | undefined)[]): string {
+  const query = parts
+    .filter(Boolean)
+    .map((p) => splitSampleName(p as string).name)
+    .join(', ');
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}
+
+/**
+ * Years since the earliest completed qualification, shown as a plain fact ("12 years since BDS").
+ * Not presented as clinical experience, which DoctorDM does not verify.
+ */
+export function yearsSinceFirstQualification(
+  quals: { completionYear: number | null; qualification: { abbreviation: string } }[],
+  now = new Date(),
+): { years: number; abbreviation: string } | null {
+  const first = quals
+    .filter((q) => q.completionYear)
+    .sort((a, b) => (a.completionYear ?? 0) - (b.completionYear ?? 0))[0];
+  if (!first?.completionYear) return null;
+  const years = now.getFullYear() - first.completionYear;
+  return years > 0 ? { years, abbreviation: first.qualification.abbreviation } : null;
+}

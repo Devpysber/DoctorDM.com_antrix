@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { formatHours, initials, institutionHref, scopeText, splitSampleName } from './format';
+import {
+  directionsHref,
+  formatHours,
+  initials,
+  institutionHref,
+  scopeText,
+  splitSampleName,
+  yearsSinceFirstQualification,
+} from './format';
 
 describe('format helpers', () => {
   it('splits the sample prefix so it can be shown as a tag', () => {
@@ -33,5 +41,23 @@ describe('format helpers', () => {
       'Sun: Closed',
     ]);
     expect(formatHours(null)).toEqual([]);
+  });
+
+  it('counts years since the earliest qualification, not the latest', () => {
+    const quals = [
+      { completionYear: 2018, qualification: { abbreviation: 'MDS' } },
+      { completionYear: 2014, qualification: { abbreviation: 'BDS' } },
+    ];
+    expect(yearsSinceFirstQualification(quals, new Date('2026-06-01'))).toEqual({
+      years: 12,
+      abbreviation: 'BDS',
+    });
+    expect(yearsSinceFirstQualification([], new Date('2026-06-01'))).toBeNull();
+  });
+
+  it('builds a maps link without the sample prefix', () => {
+    expect(directionsHref(['[SAMPLE] 3 Example Street', null, 'Bengaluru'])).toBe(
+      'https://www.google.com/maps/search/?api=1&query=3%20Example%20Street%2C%20Bengaluru',
+    );
   });
 });

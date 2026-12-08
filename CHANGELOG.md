@@ -3,6 +3,16 @@
 All notable changes to DoctorDM 2.0 are recorded here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow milestones until the first release.
 
+## [Unreleased] — Public website redesign (search first)
+
+### Changed
+
+- Homepage is search first: one joined city, locality and search bar, popular-specialty chips, quick-pick tiles (doctor, clinics, hospitals, claim), a "Not sure which specialist you need?" grid that maps plain-language concerns to a specialty (navigation only, not medical advice), round specialty tiles, city chips and a "How DoctorDM works" strip.
+- Search results (doctors, clinics, hospitals): filters move from a tall sidebar to a chip bar under the heading; doctor results are full-width rows with qualifications, years since first qualification, clinic, locality and View profile, Directions and Call actions; a side panel explains neutral ordering and the claim flow. Headings name the specialty and city.
+- Professional profile: qualifications, years since first qualification and area in the header; a "Practises at" card with address, hours, Get directions and phone; a Call and Directions bar fixed to the bottom on phones. Institution profiles get Call and Directions in the header and the same mobile bar.
+- Footer: "Popular searches" links to city and city × specialty pages with at least 3 listings.
+- Still no ratings, reviews, patient stories, fees or sponsored placement anywhere (PRD 17.6, medical council advertising rules).
+
 ## [Unreleased] — Directory data: listing import
 
 ### Added
