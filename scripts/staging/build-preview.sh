@@ -12,10 +12,13 @@ BUNDLE="$ROOT/dist/staging-preview"
 # The app lives in app/ with its own node_modules. The bundle root has a dependency-free
 # package.json, so a host that runs `npm install` at the root cannot prune the app's modules.
 OUT="$BUNDLE/app"
-WORK="$(mktemp -d)"
+# Scratch copy inside dist/ (git-ignored), not /tmp: shared hosts often mount /tmp noexec.
+mkdir -p "$ROOT/dist"
+WORK="$(mktemp -d "$ROOT/dist/.build.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 
 rm -rf "$BUNDLE" "$ROOT/dist/staging-preview.zip"
+find "$ROOT/dist" -maxdepth 1 -name '.build.*' ! -path "$WORK" -exec rm -rf {} +
 cd "$ROOT"
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   git ls-files -co --exclude-standard -z | tar --null -T - -cf - | tar -xf - -C "$WORK"
