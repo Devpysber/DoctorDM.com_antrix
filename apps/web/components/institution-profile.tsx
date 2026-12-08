@@ -10,13 +10,17 @@ import {
   Stethoscope,
   Wrench,
 } from 'lucide-react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { TrackEvent } from '@/components/analytics';
+import { JsonLd } from '@/components/json-ld';
 import { Breadcrumbs } from '@/components/page-header';
 import { Disclaimer, ProfileSection, ReportIncorrect } from '@/components/profile-parts';
 import { ProfessionalCard } from '@/components/professional-card';
 import { SampleTag } from '@/components/sample-tag';
 import { getInstitution, type InstitutionKind } from '@/lib/directory';
+import { institutionJsonLd } from '@/lib/jsonld';
 import {
   formatDate,
   formatHours,
@@ -24,16 +28,40 @@ import {
   scopeText,
   splitSampleName,
 } from '@/lib/format';
+import { openGraph } from '@/lib/site';
 
-export async function institutionMetadata(slug: string, kind: InstitutionKind) {
+export async function institutionMetadata(slug: string, kind: InstitutionKind): Promise<Metadata> {
   const i = await getInstitution(slug, kind);
   if (!i) return { title: 'Not found' };
-  const { name } = splitSampleName(i.name);
-  const city = i.branches[0]?.address?.city.name;
+  const { name, isSample } = splitSampleName(i.name);
+  const a = i.branches[0]?.address;
+  const city = a?.city.name;
+  const place = a ? [a.locality?.name, a.city.name].filter(Boolean).join(', ') : null;
+  const departments = [
+    ...new Set(
+      [...i.departments, ...i.branches.flatMap((b) => b.departments)].map((d) => d.department.name),
+    ),
+  ];
+  const description = [
+    `${name} is a ${institutionTypeText(i.type).toLowerCase()}${place ? ` in ${place}` : ''}.`,
+    departments.length ? `Departments: ${departments.slice(0, 5).join(', ')}.` : '',
+    'Address, timings, facilities and affiliated professionals on DoctorDM.',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const path = `/${kind}/${i.slug}/`;
   return {
     title: city ? `${name}, ${city}` : name,
-    description: `${name}: locations, departments, facilities and affiliated professionals on DoctorDM.`,
-    alternates: { canonical: `/${kind}/${i.slug}/` },
+    description,
+    alternates: { canonical: path },
+    openGraph: openGraph({
+      path,
+      title: city ? `${name}, ${city}` : name,
+      description,
+      image: `/og/${kind}/${i.slug}.png`,
+      imageAlt: name,
+    }),
+    ...(isSample ? { robots: { index: false, follow: true } } : {}),
   };
 }
 
@@ -69,6 +97,8 @@ export async function InstitutionProfile({ slug, kind }: { slug: string; kind: I
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      <JsonLd data={institutionJsonLd(i)} />
+      <TrackEvent event="institution_profile_viewed" params={{ type: i.type }} />
       <Breadcrumbs items={[listPath, { label: name }]} />
       <Card className="mt-6 overflow-hidden">
         <div

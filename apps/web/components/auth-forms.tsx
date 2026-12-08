@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
 import { api, ApiError, fieldErrors } from '@/lib/client-api';
+import { track } from '@/lib/analytics';
 import { Field, FormError, TextInput } from './form';
 
 export function LoginForm({ next }: { next: string }) {
@@ -69,6 +70,7 @@ export function SignupForm({ next }: { next: string }) {
         method: 'POST',
         json: { fullName: f.get('fullName'), email: f.get('email'), password: f.get('password') },
       });
+      track('sign_up', { method: 'email' });
       router.push(`/verify-email/?next=${encodeURIComponent(next)}`);
     } catch (err) {
       const fe = fieldErrors(err);

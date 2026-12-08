@@ -1,10 +1,14 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
+import { breadcrumbJsonLd } from '@/lib/jsonld';
+import { JsonLd } from './json-ld';
 
+/** Visible breadcrumbs plus matching BreadcrumbList structured data. */
 export function Breadcrumbs({ items }: { items: { href?: string; label: string }[] }) {
   return (
     <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
+      <JsonLd data={breadcrumbJsonLd(items)} />
       <ol className="flex flex-wrap items-center gap-1">
         <li>
           <Link href="/" className="hover:text-primary">

@@ -7,7 +7,7 @@ import { db } from './db';
  * There is no field, parameter or join here that could boost a listing for payment.
  */
 
-const PUBLIC = { recordStatus: 'ACTIVE', visibility: 'PUBLIC', deletedAt: null } as const;
+export const PUBLIC = { recordStatus: 'ACTIVE', visibility: 'PUBLIC', deletedAt: null } as const;
 export const PAGE_SIZE = 12;
 
 // ── Reference data ────────────────────────────────────────────────────────────────

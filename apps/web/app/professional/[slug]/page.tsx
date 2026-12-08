@@ -13,10 +13,13 @@ import {
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { TrackEvent } from '@/components/analytics';
+import { JsonLd } from '@/components/json-ld';
 import { Breadcrumbs } from '@/components/page-header';
 import { Disclaimer, ProfileSection, ReportIncorrect } from '@/components/profile-parts';
 import { SampleTag } from '@/components/sample-tag';
 import { getProfessional } from '@/lib/directory';
+import { professionalJsonLd } from '@/lib/jsonld';
 import {
   formatDate,
   formatHours,
@@ -25,6 +28,7 @@ import {
   scopeText,
   splitSampleName,
 } from '@/lib/format';
+import { openGraph } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,11 +37,28 @@ type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await getProfessional((await params).slug);
   if (!p) return { title: 'Profile not found' };
-  const { name } = splitSampleName(p.fullName);
+  const { name, isSample } = splitSampleName(p.fullName);
+  const role = p.professionalTitle ?? p.category.name;
+  const specialties = p.specialties.map((s) => s.specialty.name).join(', ');
+  const city = p.affiliations[0]?.branch?.address?.city.name;
+  const description = [
+    `${name}${specialties ? `, ${specialties}` : ''}${city ? ` in ${city}` : ''}.`,
+    'Qualifications, registration, practice locations and verification status on DoctorDM.',
+  ].join(' ');
+  const path = `/professional/${p.slug}/`;
   return {
-    title: `${name}, ${p.professionalTitle ?? p.category.name}`,
-    description: `${name}: qualifications, registration, practice locations and verification status on DoctorDM.`,
-    alternates: { canonical: `/professional/${p.slug}/` },
+    title: `${name}, ${role}${city ? ` in ${city}` : ''}`,
+    description,
+    alternates: { canonical: path },
+    openGraph: openGraph({
+      path,
+      title: `${name}, ${role}`,
+      description,
+      image: `/og/professional/${p.slug}.png`,
+      imageAlt: name,
+      type: 'profile',
+    }),
+    ...(isSample ? { robots: { index: false, follow: true } } : {}),
   };
 }
 
@@ -56,6 +77,8 @@ export default async function ProfessionalPage({ params }: Props) {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      <JsonLd data={professionalJsonLd(p)} />
+      <TrackEvent event="professional_profile_viewed" params={{ category: p.category.name }} />
       <Breadcrumbs items={[{ href: '/find-a-doctor/', label: 'Find a Doctor' }, { label: name }]} />
 
       {/* Header */}
