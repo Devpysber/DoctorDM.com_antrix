@@ -3,6 +3,18 @@
 All notable changes to DoctorDM 2.0 are recorded here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow milestones until the first release.
 
+## [Unreleased] — Milestone 5 (part): professional dashboard
+
+### Added
+
+- Professional dashboard at `/dashboard/professional/` (PRD part 11): overview with profile status, pending changes and missing information; edit title and introduction; consultation hours per practice location; verification summary; requests for name corrections, new qualifications and new hospitals or clinics; full change history with withdraw.
+- Staff page `/admin/profile-changes/` to approve or reject requests (permission `profile_changes.review`). Approval applies the change in one transaction. Every change is recorded in `profile_change_requests` and `audit_logs`.
+- API module `profiles` with 10 integration tests.
+
+### Changed
+
+- Brand primary colour switched from teal to blue.
+
 ## [Unreleased] — Milestone 2: profile claiming
 
 ### Added
