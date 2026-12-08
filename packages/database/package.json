@@ -1,0 +1,39 @@
+{
+  "name": "@doctordm/database",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Prisma schema, migrations, client and development seed for DoctorDM.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "generate": "prisma generate",
+    "build": "prisma generate && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "format:schema": "prisma format",
+    "migrate:dev": "prisma migrate dev",
+    "migrate:deploy": "prisma migrate deploy",
+    "migrate:status": "prisma migrate status",
+    "seed": "tsx prisma/seed.ts",
+    "reset": "prisma migrate reset --force",
+    "test:integration": "vitest run --config vitest.integration.config.mts"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "pg": "^8.16.3"
+  },
+  "devDependencies": {
+    "@doctordm/config": "workspace:*",
+    "@doctordm/shared": "workspace:*",
+    "@doctordm/validation": "workspace:*",
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.15.5",
+    "dotenv": "^17.2.3",
+    "eslint": "^10.0.0",
+    "prisma": "7.10.1",
+    "tsx": "^4.21.0",
+    "typescript": "5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

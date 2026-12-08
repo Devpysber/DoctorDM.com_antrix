@@ -1,0 +1,1175 @@
+// DoctorDM 2.0 — core relational schema (PRD Part 19).
+// Documented in docs/database-schema.md. Never edit an applied migration; add a new one.
+// Constraints Prisma cannot express (CHECKs, partial unique indexes, generated columns,
+// append-only triggers) live in hand-written SQL inside the migrations and are listed
+// in docs/database-schema.md under "Database-level rules".
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Enums ─────────────────────────────
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum RecordStatus {
+  ACTIVE
+  INACTIVE
+  MERGED
+}
+
+enum Visibility {
+  PUBLIC
+  HIDDEN
+}
+
+enum VerificationLabel {
+  PROFILE_UNCLAIMED
+  INFORMATION_SUBMITTED
+  CLAIM_UNDER_REVIEW
+  REGISTRATION_VERIFIED
+  PARTIALLY_VERIFIED
+  VERIFICATION_EXPIRED
+  VERIFICATION_NOT_COMPLETED
+}
+
+enum ProfessionalAccessRole {
+  OWNER
+  MANAGER
+}
+
+enum InstitutionAccessRole {
+  OWNER
+  ADMIN
+  EDITOR
+}
+
+enum RegistrationStatus {
+  ACTIVE
+  SUSPENDED
+  LAPSED
+  UNKNOWN
+}
+
+enum CredentialVerificationStatus {
+  UNVERIFIED
+  VERIFIED
+  REJECTED
+}
+
+enum InstitutionType {
+  HOSPITAL
+  CLINIC
+  DIAGNOSTIC_CENTRE
+  DENTAL_CLINIC
+  PHYSIOTHERAPY_CENTRE
+  HEALTHCARE_CENTRE
+  OTHER
+}
+
+enum InstitutionIdentifierScheme {
+  HFR_ID
+  CLINICAL_ESTABLISHMENT_REGISTRATION
+  GSTIN
+  NABH
+  NABL
+  OTHER
+}
+
+enum AffiliationStatus {
+  PROPOSED_BY_PROFESSIONAL
+  PROPOSED_BY_INSTITUTION
+  CONFIRMED
+  ENDED
+}
+
+enum ClaimType {
+  PROFESSIONAL
+  INSTITUTION
+}
+
+enum ClaimStatus {
+  DRAFT
+  SUBMITTED
+  PENDING_CONTACT_VERIFICATION
+  AWAITING_DOCUMENTS
+  UNDER_REVIEW
+  ADDITIONAL_INFORMATION_REQUIRED
+  APPROVED
+  REJECTED
+  WITHDRAWN
+  SUSPENDED
+}
+
+enum ClaimDocumentType {
+  GOVERNMENT_ID
+  REGISTRATION_CERTIFICATE
+  DEGREE_CERTIFICATE
+  AUTHORISATION_LETTER
+  INSTITUTION_REGISTRATION
+  OTHER
+}
+
+enum DocumentScanStatus {
+  PENDING
+  CLEAN
+  INFECTED
+  FAILED
+}
+
+enum SourceKind {
+  OFFICIAL_REGISTER
+  OWNER_SUBMISSION
+  ADMIN_ENTRY
+  PARTNER_FEED
+  PUBLIC_WEB
+  USER_REPORT
+  SAMPLE
+}
+
+enum VerificationResult {
+  CONFIRMED
+  NOT_FOUND
+  MISMATCH
+  INCONCLUSIVE
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
+enum EntityType {
+  PROFESSIONAL
+  INSTITUTION
+}
+
+enum DuplicateDecision {
+  PENDING
+  MERGED
+  NOT_DUPLICATE
+}
+
+enum PrivacyRequestType {
+  ACCESS
+  CORRECTION
+  ERASURE
+  WITHDRAW_CONSENT
+  GRIEVANCE
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum NotificationChannel {
+  EMAIL
+  WHATSAPP
+  IN_APP
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  FAILED
+}
+
+// ───────────────────────── Identity and access ─────────────────────────
+
+model User {
+  id              String     @id @default(uuid()) @db.Uuid
+  /// Stored lower-cased; uniqueness is case-insensitive by construction.
+  email           String     @unique
+  passwordHash    String     @map("password_hash")
+  emailVerifiedAt DateTime?  @map("email_verified_at") @db.Timestamptz(6)
+  mfaEnabled      Boolean    @default(false) @map("mfa_enabled")
+  /// Encrypted at the application layer before storage.
+  mfaSecretEnc    String?    @map("mfa_secret_enc")
+  status          UserStatus @default(ACTIVE)
+  lastLoginAt     DateTime?  @map("last_login_at") @db.Timestamptz(6)
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt       DateTime?  @map("deleted_at") @db.Timestamptz(6)
+
+  roles              UserRole[]                @relation("UserRoles")
+  rolesGranted       UserRole[]                @relation("RoleGrantedBy")
+  sessions           Session[]
+  loginEvents        LoginEvent[]
+  professionalAccess ProfessionalAccountUser[]
+  institutionAccess  InstitutionAccountUser[]
+  claims             Claim[]                   @relation("ClaimClaimant")
+  claimsDecided      Claim[]                   @relation("ClaimDecidedBy")
+  documentsUploaded  ClaimDocument[]
+  verificationsDone  VerificationRecord[]
+  verificationEvents VerificationEvent[]
+  changeRequests     ProfileChangeRequest[]    @relation("ChangeRequestedBy")
+  changeReviews      ProfileChangeRequest[]    @relation("ChangeReviewedBy")
+  duplicateDecisions DuplicateCandidate[]
+  merges             RecordMerge[]
+  auditLogs          AuditLog[]
+  consents           ConsentRecord[]
+  privacyRequests    PrivacyRequest[]          @relation("PrivacyRequester")
+  privacyHandled     PrivacyRequest[]          @relation("PrivacyHandler")
+  supportTickets     SupportTicket[]
+  notifications      Notification[]
+  settingsUpdated    SystemSetting[]
+
+  @@map("users")
+}
+
+model Role {
+  id          String           @id @default(uuid()) @db.Uuid
+  code        String           @unique
+  name        String
+  description String?
+  isSystem    Boolean          @default(true) @map("is_system")
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  permissions RolePermission[]
+  users       UserRole[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String           @id @default(uuid()) @db.Uuid
+  code        String           @unique
+  description String
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  roles       RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String     @map("role_id") @db.Uuid
+  permissionId String     @map("permission_id") @db.Uuid
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  userId      String   @map("user_id") @db.Uuid
+  roleId      String   @map("role_id") @db.Uuid
+  grantedById String?  @map("granted_by_id") @db.Uuid
+  grantedAt   DateTime @default(now()) @map("granted_at") @db.Timestamptz(6)
+  user        User     @relation("UserRoles", fields: [userId], references: [id], onDelete: Cascade)
+  role        Role     @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  grantedBy   User?    @relation("RoleGrantedBy", fields: [grantedById], references: [id], onDelete: SetNull)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model Session {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  /// SHA-256 of the session token; the raw token only lives in the cookie.
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+  ip        String?
+  userAgent String?   @map("user_agent")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model LoginEvent {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String?  @map("user_id") @db.Uuid
+  email     String
+  success   Boolean
+  reason    String?
+  ip        String?
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([email, createdAt])
+  @@map("login_events")
+}
+
+/// A user's access to a professional record. Created only by an approved claim
+/// or by an owner inviting a manager. One active OWNER per professional (partial unique index).
+model ProfessionalAccountUser {
+  id               String                 @id @default(uuid()) @db.Uuid
+  userId           String                 @map("user_id") @db.Uuid
+  professionalId   String                 @map("professional_id") @db.Uuid
+  role             ProfessionalAccessRole
+  grantedByClaimId String?                @map("granted_by_claim_id") @db.Uuid
+  revokedAt        DateTime?              @map("revoked_at") @db.Timestamptz(6)
+  createdAt        DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user             User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  professional     Professional           @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  grantedByClaim   Claim?                 @relation(fields: [grantedByClaimId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, professionalId])
+  @@index([professionalId])
+  @@map("professional_account_users")
+}
+
+/// A user's access to an institution, optionally limited to one branch.
+/// Never grants permission to edit professional credentials (PRD 8.5).
+model InstitutionAccountUser {
+  id               String                @id @default(uuid()) @db.Uuid
+  userId           String                @map("user_id") @db.Uuid
+  institutionId    String                @map("institution_id") @db.Uuid
+  branchId         String?               @map("branch_id") @db.Uuid
+  role             InstitutionAccessRole
+  grantedByClaimId String?               @map("granted_by_claim_id") @db.Uuid
+  revokedAt        DateTime?             @map("revoked_at") @db.Timestamptz(6)
+  createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user             User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  institution      Institution           @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  branch           InstitutionBranch?    @relation(fields: [branchId, institutionId], references: [id, institutionId], onDelete: Cascade, map: "institution_account_users_branch_fkey")
+  grantedByClaim   Claim?                @relation(fields: [grantedByClaimId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, institutionId])
+  @@index([institutionId])
+  @@map("institution_account_users")
+}
+
+// ───────────────────────────── Locations ─────────────────────────────
+
+model Country {
+  id                      String                  @id @default(uuid()) @db.Uuid
+  isoCode                 String                  @unique @map("iso_code") @db.Char(2)
+  name                    String
+  states                  State[]
+  addresses               Address[]
+  registrationAuthorities RegistrationAuthority[]
+
+  @@map("countries")
+}
+
+model State {
+  id                      String                  @id @default(uuid()) @db.Uuid
+  countryId               String                  @map("country_id") @db.Uuid
+  code                    String
+  name                    String
+  slug                    String
+  country                 Country                 @relation(fields: [countryId], references: [id], onDelete: Restrict)
+  cities                  City[]
+  addresses               Address[]
+  registrationAuthorities RegistrationAuthority[]
+
+  @@unique([countryId, code])
+  @@unique([countryId, slug])
+  @@map("states")
+}
+
+model City {
+  id         String     @id @default(uuid()) @db.Uuid
+  stateId    String     @map("state_id") @db.Uuid
+  name       String
+  /// Globally unique so /locations/[city-slug]/ is unambiguous (e.g. aurangabad-bihar).
+  slug       String     @unique
+  latitude   Decimal?   @db.Decimal(9, 6)
+  longitude  Decimal?   @db.Decimal(9, 6)
+  state      State      @relation(fields: [stateId], references: [id], onDelete: Restrict)
+  localities Locality[]
+  addresses  Address[]
+
+  @@index([stateId])
+  @@map("cities")
+}
+
+model Locality {
+  id         String    @id @default(uuid()) @db.Uuid
+  cityId     String    @map("city_id") @db.Uuid
+  name       String
+  slug       String
+  postalCode String?   @map("postal_code") @db.VarChar(6)
+  city       City      @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  addresses  Address[]
+
+  @@unique([cityId, slug])
+  @@map("localities")
+}
+
+model Address {
+  id         String                                 @id @default(uuid()) @db.Uuid
+  line1      String
+  line2      String?
+  localityId String?                                @map("locality_id") @db.Uuid
+  cityId     String                                 @map("city_id") @db.Uuid
+  stateId    String                                 @map("state_id") @db.Uuid
+  countryId  String                                 @map("country_id") @db.Uuid
+  postalCode String                                 @map("postal_code") @db.VarChar(10)
+  latitude   Decimal?                               @db.Decimal(9, 6)
+  longitude  Decimal?                               @db.Decimal(9, 6)
+  /// Generated from latitude/longitude in SQL; used for distance search.
+  location   Unsupported("geography(Point, 4326)")? @default(dbgenerated())
+  createdAt  DateTime                               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime                               @updatedAt @map("updated_at") @db.Timestamptz(6)
+  locality   Locality?                              @relation(fields: [localityId], references: [id], onDelete: SetNull)
+  city       City                                   @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  state      State                                  @relation(fields: [stateId], references: [id], onDelete: Restrict)
+  country    Country                                @relation(fields: [countryId], references: [id], onDelete: Restrict)
+  branches   InstitutionBranch[]
+
+  @@index([cityId])
+  @@index([postalCode])
+  @@index([location], type: Gist, map: "addresses_location_gist_idx")
+  @@map("addresses")
+}
+
+// ───────────────────────── Professional information ─────────────────────────
+
+model ProfessionalCategory {
+  id             String                          @id @default(uuid()) @db.Uuid
+  code           String                          @unique
+  name           String
+  slug           String                          @unique
+  description    String?
+  parentId       String?                         @map("parent_id") @db.Uuid
+  sortOrder      Int                             @default(0) @map("sort_order")
+  createdAt      DateTime                        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime                        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  parent         ProfessionalCategory?           @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children       ProfessionalCategory[]          @relation("CategoryTree")
+  professionals  Professional[]
+  authorities    RegistrationAuthorityCategory[]
+  qualifications Qualification[]
+  specialties    Specialty[]
+
+  @@map("professional_categories")
+}
+
+model Professional {
+  id                String                   @id @default(uuid()) @db.Uuid
+  slug              String                   @unique
+  fullName          String                   @map("full_name")
+  professionalTitle String?                  @map("professional_title")
+  categoryId        String                   @map("category_id") @db.Uuid
+  about             String?
+  recordStatus      RecordStatus             @default(ACTIVE) @map("record_status")
+  visibility        Visibility               @default(PUBLIC)
+  isClaimed         Boolean                  @default(false) @map("is_claimed")
+  verificationLabel VerificationLabel        @default(PROFILE_UNCLAIMED) @map("verification_label")
+  lastConfirmedAt   DateTime?                @map("last_confirmed_at") @db.Timestamptz(6)
+  lastVerifiedAt    DateTime?                @map("last_verified_at") @db.Timestamptz(6)
+  mergedIntoId      String?                  @map("merged_into_id") @db.Uuid
+  /// True only for development sample records. Production seeding refuses these.
+  isSample          Boolean                  @default(false) @map("is_sample")
+  /// Generated full-text search vector (see migration SQL).
+  searchVector      Unsupported("tsvector")? @default(dbgenerated()) @map("search_vector")
+  createdAt         DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt         DateTime?                @map("deleted_at") @db.Timestamptz(6)
+
+  category           ProfessionalCategory        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  mergedInto         Professional?               @relation("ProfessionalMerge", fields: [mergedIntoId], references: [id], onDelete: Restrict)
+  mergedFrom         Professional[]              @relation("ProfessionalMerge")
+  registrations      ProfessionalRegistration[]
+  qualifications     ProfessionalQualification[]
+  specialties        ProfessionalSpecialty[]
+  affiliations       ProfessionalInstitution[]
+  accountUsers       ProfessionalAccountUser[]
+  claims             Claim[]
+  changeRequests     ProfileChangeRequest[]
+  recordSources      RecordSource[]
+  slugRedirects      SlugRedirect[]
+  informationReports InformationReport[]
+  duplicatesLeft     DuplicateCandidate[]        @relation("DupLeftProfessional")
+  duplicatesRight    DuplicateCandidate[]        @relation("DupRightProfessional")
+  mergesSurvived     RecordMerge[]               @relation("MergeSurvivorProfessional")
+  mergesAbsorbed     RecordMerge[]               @relation("MergeAbsorbedProfessional")
+
+  @@index([categoryId])
+  @@index([recordStatus, visibility])
+  @@index([searchVector], type: Gin, map: "professionals_search_vector_idx")
+  @@index([fullName(ops: raw("gin_trgm_ops"))], type: Gin, map: "professionals_full_name_trgm_idx")
+  @@map("professionals")
+}
+
+/// NMC, a State Medical Council, Dental Council, NCISM, etc. A null state means national jurisdiction.
+model RegistrationAuthority {
+  id            String                          @id @default(uuid()) @db.Uuid
+  code          String                          @unique
+  name          String
+  shortName     String?                         @map("short_name")
+  countryId     String                          @map("country_id") @db.Uuid
+  stateId       String?                         @map("state_id") @db.Uuid
+  website       String?
+  createdAt     DateTime                        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime                        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  country       Country                         @relation(fields: [countryId], references: [id], onDelete: Restrict)
+  state         State?                          @relation(fields: [stateId], references: [id], onDelete: Restrict)
+  categories    RegistrationAuthorityCategory[]
+  registrations ProfessionalRegistration[]
+  sources       VerificationSource[]
+  claims        Claim[]
+
+  @@map("registration_authorities")
+}
+
+model RegistrationAuthorityCategory {
+  authorityId String                @map("authority_id") @db.Uuid
+  categoryId  String                @map("category_id") @db.Uuid
+  authority   RegistrationAuthority @relation(fields: [authorityId], references: [id], onDelete: Cascade)
+  category    ProfessionalCategory  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([authorityId, categoryId])
+  @@map("registration_authority_categories")
+}
+
+/// Unique per authority, never globally (PRD 19.10).
+model ProfessionalRegistration {
+  id                           String                @id @default(uuid()) @db.Uuid
+  professionalId               String                @map("professional_id") @db.Uuid
+  authorityId                  String                @map("authority_id") @db.Uuid
+  registrationNumber           String                @map("registration_number")
+  registrationNumberNormalized String                @map("registration_number_normalized")
+  registrationYear             Int?                  @map("registration_year")
+  status                       RegistrationStatus    @default(UNKNOWN)
+  verifiedAt                   DateTime?             @map("verified_at") @db.Timestamptz(6)
+  lastReverifiedAt             DateTime?             @map("last_reverified_at") @db.Timestamptz(6)
+  createdAt                    DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                    DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt                    DateTime?             @map("deleted_at") @db.Timestamptz(6)
+  professional                 Professional          @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  authority                    RegistrationAuthority @relation(fields: [authorityId], references: [id], onDelete: Restrict)
+  verificationRecords          VerificationRecord[]
+
+  @@unique([authorityId, registrationNumberNormalized])
+  @@index([professionalId])
+  @@map("professional_registrations")
+}
+
+/// Catalogue of degrees and diplomas (MBBS, MD, BDS, BPT…).
+model Qualification {
+  id           String                      @id @default(uuid()) @db.Uuid
+  code         String                      @unique
+  name         String
+  abbreviation String
+  level        String?
+  categoryId   String?                     @map("category_id") @db.Uuid
+  createdAt    DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
+  category     ProfessionalCategory?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  holders      ProfessionalQualification[]
+
+  @@map("qualifications")
+}
+
+model ProfessionalQualification {
+  id                  String                       @id @default(uuid()) @db.Uuid
+  professionalId      String                       @map("professional_id") @db.Uuid
+  qualificationId     String                       @map("qualification_id") @db.Uuid
+  awardingInstitution String?                      @map("awarding_institution")
+  completionYear      Int?                         @map("completion_year")
+  verificationStatus  CredentialVerificationStatus @default(UNVERIFIED) @map("verification_status")
+  supportingReference String?                      @map("supporting_reference")
+  createdAt           DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime                     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  professional        Professional                 @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  qualification       Qualification                @relation(fields: [qualificationId], references: [id], onDelete: Restrict)
+  specialties         ProfessionalSpecialty[]
+  verificationRecords VerificationRecord[]
+
+  @@index([professionalId])
+  @@map("professional_qualifications")
+}
+
+model Specialty {
+  id            String                  @id @default(uuid()) @db.Uuid
+  code          String                  @unique
+  name          String
+  slug          String                  @unique
+  synonyms      String[]                @default([])
+  parentId      String?                 @map("parent_id") @db.Uuid
+  categoryId    String?                 @map("category_id") @db.Uuid
+  createdAt     DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  parent        Specialty?              @relation("SpecialtyTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children      Specialty[]             @relation("SpecialtyTree")
+  category      ProfessionalCategory?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  professionals ProfessionalSpecialty[]
+
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "specialties_name_trgm_idx")
+  @@map("specialties")
+}
+
+/// One primary specialty per professional (partial unique index in SQL).
+model ProfessionalSpecialty {
+  professionalId              String                     @map("professional_id") @db.Uuid
+  specialtyId                 String                     @map("specialty_id") @db.Uuid
+  isPrimary                   Boolean                    @default(false) @map("is_primary")
+  professionalQualificationId String?                    @map("professional_qualification_id") @db.Uuid
+  createdAt                   DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  professional                Professional               @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  specialty                   Specialty                  @relation(fields: [specialtyId], references: [id], onDelete: Restrict)
+  qualification               ProfessionalQualification? @relation(fields: [professionalQualificationId], references: [id], onDelete: SetNull)
+
+  @@id([professionalId, specialtyId])
+  @@index([specialtyId])
+  @@map("professional_specialties")
+}
+
+// ───────────────────────────── Institutions ─────────────────────────────
+
+model Institution {
+  id                String                   @id @default(uuid()) @db.Uuid
+  slug              String                   @unique
+  name              String
+  legalName         String?                  @map("legal_name")
+  type              InstitutionType
+  about             String?
+  website           String?
+  recordStatus      RecordStatus             @default(ACTIVE) @map("record_status")
+  visibility        Visibility               @default(PUBLIC)
+  isClaimed         Boolean                  @default(false) @map("is_claimed")
+  verificationLabel VerificationLabel        @default(PROFILE_UNCLAIMED) @map("verification_label")
+  lastVerifiedAt    DateTime?                @map("last_verified_at") @db.Timestamptz(6)
+  mergedIntoId      String?                  @map("merged_into_id") @db.Uuid
+  isSample          Boolean                  @default(false) @map("is_sample")
+  searchVector      Unsupported("tsvector")? @default(dbgenerated()) @map("search_vector")
+  createdAt         DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt         DateTime?                @map("deleted_at") @db.Timestamptz(6)
+
+  mergedInto          Institution?              @relation("InstitutionMerge", fields: [mergedIntoId], references: [id], onDelete: Restrict)
+  mergedFrom          Institution[]             @relation("InstitutionMerge")
+  identifiers         InstitutionIdentifier[]
+  branches            InstitutionBranch[]
+  departments         InstitutionDepartment[]
+  facilities          InstitutionFacility[]
+  affiliations        ProfessionalInstitution[]
+  accountUsers        InstitutionAccountUser[]
+  claims              Claim[]
+  verificationRecords VerificationRecord[]
+  changeRequests      ProfileChangeRequest[]
+  recordSources       RecordSource[]
+  slugRedirects       SlugRedirect[]
+  informationReports  InformationReport[]
+  duplicatesLeft      DuplicateCandidate[]      @relation("DupLeftInstitution")
+  duplicatesRight     DuplicateCandidate[]      @relation("DupRightInstitution")
+  mergesSurvived      RecordMerge[]             @relation("MergeSurvivorInstitution")
+  mergesAbsorbed      RecordMerge[]             @relation("MergeAbsorbedInstitution")
+
+  @@index([type])
+  @@index([recordStatus, visibility])
+  @@index([searchVector], type: Gin, map: "institutions_search_vector_idx")
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "institutions_name_trgm_idx")
+  @@map("institutions")
+}
+
+/// HFR ID, clinical establishment registration, GSTIN, accreditation numbers.
+model InstitutionIdentifier {
+  id              String                      @id @default(uuid()) @db.Uuid
+  institutionId   String                      @map("institution_id") @db.Uuid
+  scheme          InstitutionIdentifierScheme
+  value           String
+  valueNormalized String                      @map("value_normalized")
+  issuedBy        String?                     @map("issued_by")
+  validUntil      DateTime?                   @map("valid_until") @db.Date
+  createdAt       DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime                    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  institution     Institution                 @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+
+  @@unique([scheme, valueNormalized])
+  @@index([institutionId])
+  @@map("institution_identifiers")
+}
+
+/// Every institution has one or more branches; exactly one is main (partial unique index).
+model InstitutionBranch {
+  id                  String                    @id @default(uuid()) @db.Uuid
+  institutionId       String                    @map("institution_id") @db.Uuid
+  name                String
+  slug                String
+  isMain              Boolean                   @default(false) @map("is_main")
+  addressId           String?                   @map("address_id") @db.Uuid
+  phone               String?
+  email               String?
+  website             String?
+  /// e.g. {"mon":[["09:00","13:00"],["17:00","20:00"]], ...}
+  operatingHours      Json?                     @map("operating_hours")
+  recordStatus        RecordStatus              @default(ACTIVE) @map("record_status")
+  createdAt           DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt           DateTime?                 @map("deleted_at") @db.Timestamptz(6)
+  institution         Institution               @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  address             Address?                  @relation(fields: [addressId], references: [id], onDelete: SetNull)
+  departments         InstitutionDepartment[]
+  facilities          InstitutionFacility[]
+  affiliations        ProfessionalInstitution[]
+  accountUsers        InstitutionAccountUser[]
+  verificationRecords VerificationRecord[]
+  changeRequests      ProfileChangeRequest[]
+
+  @@unique([institutionId, slug])
+  /// Lets child rows reference (branch, institution) together so a branch can never belong to a different institution.
+  @@unique([id, institutionId])
+  @@map("institution_branches")
+}
+
+model Department {
+  id           String                    @id @default(uuid()) @db.Uuid
+  code         String                    @unique
+  name         String
+  slug         String                    @unique
+  institutions InstitutionDepartment[]
+  affiliations ProfessionalInstitution[]
+
+  @@map("departments")
+}
+
+model InstitutionDepartment {
+  id            String             @id @default(uuid()) @db.Uuid
+  institutionId String             @map("institution_id") @db.Uuid
+  branchId      String?            @map("branch_id") @db.Uuid
+  departmentId  String             @map("department_id") @db.Uuid
+  description   String?
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  institution   Institution        @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  branch        InstitutionBranch? @relation(fields: [branchId, institutionId], references: [id, institutionId], onDelete: Cascade, map: "institution_departments_branch_fkey")
+  department    Department         @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+
+  @@index([institutionId])
+  @@map("institution_departments")
+}
+
+model Facility {
+  id           String                @id @default(uuid()) @db.Uuid
+  code         String                @unique
+  name         String
+  institutions InstitutionFacility[]
+
+  @@map("facilities")
+}
+
+model InstitutionFacility {
+  id            String             @id @default(uuid()) @db.Uuid
+  institutionId String             @map("institution_id") @db.Uuid
+  branchId      String?            @map("branch_id") @db.Uuid
+  facilityId    String             @map("facility_id") @db.Uuid
+  details       String?
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  institution   Institution        @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  branch        InstitutionBranch? @relation(fields: [branchId, institutionId], references: [id, institutionId], onDelete: Cascade, map: "institution_facilities_branch_fkey")
+  facility      Facility           @relation(fields: [facilityId], references: [id], onDelete: Restrict)
+
+  @@index([institutionId])
+  @@map("institution_facilities")
+}
+
+/// Where a professional practises: institution, optional branch and department, role and dates.
+/// Shown publicly only when CONFIRMED (PRD 8.3).
+model ProfessionalInstitution {
+  id                String             @id @default(uuid()) @db.Uuid
+  professionalId    String             @map("professional_id") @db.Uuid
+  institutionId     String             @map("institution_id") @db.Uuid
+  branchId          String?            @map("branch_id") @db.Uuid
+  departmentId      String?            @map("department_id") @db.Uuid
+  role              String?
+  status            AffiliationStatus  @default(PROPOSED_BY_PROFESSIONAL)
+  isPrimary         Boolean            @default(false) @map("is_primary")
+  consultationHours Json?              @map("consultation_hours")
+  startDate         DateTime?          @map("start_date") @db.Date
+  endDate           DateTime?          @map("end_date") @db.Date
+  confirmedAt       DateTime?          @map("confirmed_at") @db.Timestamptz(6)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  professional      Professional       @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  institution       Institution        @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  branch            InstitutionBranch? @relation(fields: [branchId, institutionId], references: [id, institutionId], onDelete: Cascade, map: "professional_institutions_branch_fkey")
+  department        Department?        @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  @@index([professionalId])
+  @@index([institutionId])
+  @@map("professional_institutions")
+}
+
+// ───────────────────────────── Verification ─────────────────────────────
+
+/// A claim targets exactly one professional or one institution (CHECK in SQL).
+/// Reference format DDM-CLM-YYYY-NNNNNN from the claim_reference_seq sequence.
+model Claim {
+  id                           String                    @id @default(uuid()) @db.Uuid
+  reference                    String                    @unique
+  type                         ClaimType
+  professionalId               String?                   @map("professional_id") @db.Uuid
+  institutionId                String?                   @map("institution_id") @db.Uuid
+  claimantUserId               String                    @map("claimant_user_id") @db.Uuid
+  status                       ClaimStatus               @default(DRAFT)
+  submittedFullName            String                    @map("submitted_full_name")
+  submittedEmail               String                    @map("submitted_email")
+  submittedMobile              String?                   @map("submitted_mobile")
+  submittedCity                String?                   @map("submitted_city")
+  designation                  String?
+  registrationAuthorityId      String?                   @map("registration_authority_id") @db.Uuid
+  submittedRegistrationNumber  String?                   @map("submitted_registration_number")
+  submittedRegistrationDetails String?                   @map("submitted_registration_details")
+  declarationAcceptedAt        DateTime?                 @map("declaration_accepted_at") @db.Timestamptz(6)
+  privacyNoticeAcceptedAt      DateTime?                 @map("privacy_notice_accepted_at") @db.Timestamptz(6)
+  contactVerifiedAt            DateTime?                 @map("contact_verified_at") @db.Timestamptz(6)
+  submittedAt                  DateTime?                 @map("submitted_at") @db.Timestamptz(6)
+  decidedAt                    DateTime?                 @map("decided_at") @db.Timestamptz(6)
+  decidedById                  String?                   @map("decided_by_id") @db.Uuid
+  decisionReason               String?                   @map("decision_reason")
+  createdAt                    DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                    DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  professional                 Professional?             @relation(fields: [professionalId], references: [id], onDelete: Restrict)
+  institution                  Institution?              @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  claimant                     User                      @relation("ClaimClaimant", fields: [claimantUserId], references: [id], onDelete: Restrict)
+  decidedBy                    User?                     @relation("ClaimDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  registrationAuthority        RegistrationAuthority?    @relation(fields: [registrationAuthorityId], references: [id], onDelete: Restrict)
+  documents                    ClaimDocument[]
+  verificationRecords          VerificationRecord[]
+  events                       VerificationEvent[]
+  professionalGrants           ProfessionalAccountUser[]
+  institutionGrants            InstitutionAccountUser[]
+
+  @@index([status])
+  @@index([professionalId])
+  @@index([institutionId])
+  @@index([claimantUserId])
+  @@map("claims")
+}
+
+/// Private document metadata. Files live in private object storage under storageKey; never public.
+model ClaimDocument {
+  id               String             @id @default(uuid()) @db.Uuid
+  claimId          String             @map("claim_id") @db.Uuid
+  documentType     ClaimDocumentType  @map("document_type")
+  storageKey       String             @unique @map("storage_key")
+  originalFilename String             @map("original_filename")
+  mimeType         String             @map("mime_type")
+  sizeBytes        Int                @map("size_bytes")
+  sha256           String             @db.Char(64)
+  scanStatus       DocumentScanStatus @default(PENDING) @map("scan_status")
+  uploadedById     String             @map("uploaded_by_id") @db.Uuid
+  deleteAfter      DateTime?          @map("delete_after") @db.Timestamptz(6)
+  deletedAt        DateTime?          @map("deleted_at") @db.Timestamptz(6)
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  claim            Claim              @relation(fields: [claimId], references: [id], onDelete: Restrict)
+  uploadedBy       User               @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@index([claimId])
+  @@map("claim_documents")
+}
+
+/// Where a check was made: NMC Indian Medical Register, a State Council register, HFR, etc.
+model VerificationSource {
+  id          String                 @id @default(uuid()) @db.Uuid
+  code        String                 @unique
+  name        String
+  kind        SourceKind
+  url         String?
+  authorityId String?                @map("authority_id") @db.Uuid
+  createdAt   DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  authority   RegistrationAuthority? @relation(fields: [authorityId], references: [id], onDelete: SetNull)
+  records     VerificationRecord[]
+
+  @@map("verification_sources")
+}
+
+/// One check on exactly one subject (CHECK in SQL). `scope` lists what was checked,
+/// so public labels can say exactly what is verified (PRD 6.4).
+model VerificationRecord {
+  id                          String                     @id @default(uuid()) @db.Uuid
+  registrationId              String?                    @map("registration_id") @db.Uuid
+  professionalQualificationId String?                    @map("professional_qualification_id") @db.Uuid
+  institutionId               String?                    @map("institution_id") @db.Uuid
+  branchId                    String?                    @map("branch_id") @db.Uuid
+  claimId                     String?                    @map("claim_id") @db.Uuid
+  scope                       String[]
+  sourceId                    String                     @map("source_id") @db.Uuid
+  sourceReference             String?                    @map("source_reference")
+  result                      VerificationResult
+  reviewerId                  String                     @map("reviewer_id") @db.Uuid
+  checkedAt                   DateTime                   @default(now()) @map("checked_at") @db.Timestamptz(6)
+  expiresAt                   DateTime?                  @map("expires_at") @db.Timestamptz(6)
+  notes                       String?
+  createdAt                   DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  registration                ProfessionalRegistration?  @relation(fields: [registrationId], references: [id], onDelete: Restrict)
+  qualification               ProfessionalQualification? @relation(fields: [professionalQualificationId], references: [id], onDelete: Restrict)
+  institution                 Institution?               @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  branch                      InstitutionBranch?         @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  claim                       Claim?                     @relation(fields: [claimId], references: [id], onDelete: SetNull)
+  source                      VerificationSource         @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  reviewer                    User                       @relation(fields: [reviewerId], references: [id], onDelete: Restrict)
+  events                      VerificationEvent[]
+
+  @@index([registrationId])
+  @@index([institutionId])
+  @@map("verification_records")
+}
+
+/// Append-only log of status changes for claims and verification records.
+model VerificationEvent {
+  id                   String              @id @default(uuid()) @db.Uuid
+  claimId              String?             @map("claim_id") @db.Uuid
+  verificationRecordId String?             @map("verification_record_id") @db.Uuid
+  fromStatus           String?             @map("from_status")
+  toStatus             String              @map("to_status")
+  actorId              String?             @map("actor_id") @db.Uuid
+  reason               String?
+  metadata             Json?
+  createdAt            DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  claim                Claim?              @relation(fields: [claimId], references: [id], onDelete: Restrict)
+  verificationRecord   VerificationRecord? @relation(fields: [verificationRecordId], references: [id], onDelete: Restrict)
+  actor                User?               @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([claimId, createdAt])
+  @@map("verification_events")
+}
+
+/// Owner or staff proposed edit to one field of one record (exactly one target, CHECK in SQL).
+model ProfileChangeRequest {
+  id             String             @id @default(uuid()) @db.Uuid
+  professionalId String?            @map("professional_id") @db.Uuid
+  institutionId  String?            @map("institution_id") @db.Uuid
+  branchId       String?            @map("branch_id") @db.Uuid
+  fieldPath      String             @map("field_path")
+  oldValue       Json?              @map("old_value")
+  newValue       Json?              @map("new_value")
+  reason         String?
+  requestedById  String             @map("requested_by_id") @db.Uuid
+  status         ReviewStatus       @default(PENDING)
+  reviewedById   String?            @map("reviewed_by_id") @db.Uuid
+  reviewedAt     DateTime?          @map("reviewed_at") @db.Timestamptz(6)
+  decisionNote   String?            @map("decision_note")
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  professional   Professional?      @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  institution    Institution?       @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  branch         InstitutionBranch? @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  requestedBy    User               @relation("ChangeRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+  reviewedBy     User?              @relation("ChangeReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@map("profile_change_requests")
+}
+
+/// Public "Report incorrect information" submissions (PRD Layer A).
+model InformationReport {
+  id             String        @id @default(uuid()) @db.Uuid
+  professionalId String?       @map("professional_id") @db.Uuid
+  institutionId  String?       @map("institution_id") @db.Uuid
+  reporterEmail  String?       @map("reporter_email")
+  fieldPath      String?       @map("field_path")
+  description    String
+  status         ReviewStatus  @default(PENDING)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  professional   Professional? @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  institution    Institution?  @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@map("information_reports")
+}
+
+// ───────────────────── Provenance and data quality ─────────────────────
+
+model DataSource {
+  id           String         @id @default(uuid()) @db.Uuid
+  code         String         @unique
+  name         String
+  kind         SourceKind
+  url          String?
+  licenceNotes String?        @map("licence_notes")
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  records      RecordSource[]
+
+  @@map("data_sources")
+}
+
+/// Where a professional or institution record came from and when (exactly one target, CHECK in SQL).
+model RecordSource {
+  id              String        @id @default(uuid()) @db.Uuid
+  professionalId  String?       @map("professional_id") @db.Uuid
+  institutionId   String?       @map("institution_id") @db.Uuid
+  dataSourceId    String        @map("data_source_id") @db.Uuid
+  sourceReference String?       @map("source_reference")
+  collectedAt     DateTime      @map("collected_at") @db.Timestamptz(6)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  professional    Professional? @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  institution     Institution?  @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  dataSource      DataSource    @relation(fields: [dataSourceId], references: [id], onDelete: Restrict)
+
+  @@index([professionalId])
+  @@index([institutionId])
+  @@map("record_sources")
+}
+
+/// Suspected duplicate pair, stored once with left < right (CHECK in SQL).
+model DuplicateCandidate {
+  id                  String            @id @default(uuid()) @db.Uuid
+  entityType          EntityType        @map("entity_type")
+  leftProfessionalId  String?           @map("left_professional_id") @db.Uuid
+  rightProfessionalId String?           @map("right_professional_id") @db.Uuid
+  leftInstitutionId   String?           @map("left_institution_id") @db.Uuid
+  rightInstitutionId  String?           @map("right_institution_id") @db.Uuid
+  score               Decimal           @db.Decimal(5, 4)
+  features            Json?
+  decision            DuplicateDecision @default(PENDING)
+  decidedById         String?           @map("decided_by_id") @db.Uuid
+  decidedAt           DateTime?         @map("decided_at") @db.Timestamptz(6)
+  createdAt           DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  leftProfessional    Professional?     @relation("DupLeftProfessional", fields: [leftProfessionalId], references: [id], onDelete: Cascade)
+  rightProfessional   Professional?     @relation("DupRightProfessional", fields: [rightProfessionalId], references: [id], onDelete: Cascade)
+  leftInstitution     Institution?      @relation("DupLeftInstitution", fields: [leftInstitutionId], references: [id], onDelete: Cascade)
+  rightInstitution    Institution?      @relation("DupRightInstitution", fields: [rightInstitutionId], references: [id], onDelete: Cascade)
+  decidedBy           User?             @relation(fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@unique([leftProfessionalId, rightProfessionalId])
+  @@unique([leftInstitutionId, rightInstitutionId])
+  @@index([decision])
+  @@map("duplicate_candidates")
+}
+
+/// A merge of two records; undoData holds what is needed to reverse it.
+model RecordMerge {
+  id                     String        @id @default(uuid()) @db.Uuid
+  entityType             EntityType    @map("entity_type")
+  survivorProfessionalId String?       @map("survivor_professional_id") @db.Uuid
+  absorbedProfessionalId String?       @map("absorbed_professional_id") @db.Uuid
+  survivorInstitutionId  String?       @map("survivor_institution_id") @db.Uuid
+  absorbedInstitutionId  String?       @map("absorbed_institution_id") @db.Uuid
+  mergedById             String        @map("merged_by_id") @db.Uuid
+  undoData               Json          @map("undo_data")
+  mergedAt               DateTime      @default(now()) @map("merged_at") @db.Timestamptz(6)
+  undoneAt               DateTime?     @map("undone_at") @db.Timestamptz(6)
+  survivorProfessional   Professional? @relation("MergeSurvivorProfessional", fields: [survivorProfessionalId], references: [id], onDelete: Restrict)
+  absorbedProfessional   Professional? @relation("MergeAbsorbedProfessional", fields: [absorbedProfessionalId], references: [id], onDelete: Restrict)
+  survivorInstitution    Institution?  @relation("MergeSurvivorInstitution", fields: [survivorInstitutionId], references: [id], onDelete: Restrict)
+  absorbedInstitution    Institution?  @relation("MergeAbsorbedInstitution", fields: [absorbedInstitutionId], references: [id], onDelete: Restrict)
+  mergedBy               User          @relation(fields: [mergedById], references: [id], onDelete: Restrict)
+
+  @@map("record_merges")
+}
+
+/// Old slugs keep resolving after renames and merges (301 to the current page).
+model SlugRedirect {
+  id             String        @id @default(uuid()) @db.Uuid
+  entityType     EntityType    @map("entity_type")
+  oldSlug        String        @map("old_slug")
+  professionalId String?       @map("professional_id") @db.Uuid
+  institutionId  String?       @map("institution_id") @db.Uuid
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  professional   Professional? @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  institution    Institution?  @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+
+  @@unique([entityType, oldSlug])
+  @@map("slug_redirects")
+}
+
+// ───────────────────────────── Governance ─────────────────────────────
+
+/// Append-only (UPDATE and DELETE blocked by trigger).
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @map("actor_id") @db.Uuid
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String?  @map("entity_id") @db.Uuid
+  before     Json?
+  after      Json?
+  ip         String?
+  userAgent  String?  @map("user_agent")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([actorId, createdAt])
+  @@map("audit_logs")
+}
+
+/// DPDP Act consent evidence: which notice version, for which purpose, when.
+model ConsentRecord {
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  purpose       String
+  noticeVersion String    @map("notice_version")
+  grantedAt     DateTime  @default(now()) @map("granted_at") @db.Timestamptz(6)
+  withdrawnAt   DateTime? @map("withdrawn_at") @db.Timestamptz(6)
+  ip            String?
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@map("consent_records")
+}
+
+model PrivacyRequest {
+  id          String             @id @default(uuid()) @db.Uuid
+  userId      String?            @map("user_id") @db.Uuid
+  email       String
+  type        PrivacyRequestType
+  status      ReviewStatus       @default(PENDING)
+  details     String?
+  dueAt       DateTime           @map("due_at") @db.Timestamptz(6)
+  resolvedAt  DateTime?          @map("resolved_at") @db.Timestamptz(6)
+  handledById String?            @map("handled_by_id") @db.Uuid
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user        User?              @relation("PrivacyRequester", fields: [userId], references: [id], onDelete: SetNull)
+  handledBy   User?              @relation("PrivacyHandler", fields: [handledById], references: [id], onDelete: SetNull)
+
+  @@index([status, dueAt])
+  @@map("privacy_requests")
+}
+
+model SupportTicket {
+  id        String       @id @default(uuid()) @db.Uuid
+  userId    String?      @map("user_id") @db.Uuid
+  email     String
+  subject   String
+  body      String
+  status    TicketStatus @default(OPEN)
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user      User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@map("support_tickets")
+}
+
+model Notification {
+  id        String              @id @default(uuid()) @db.Uuid
+  userId    String              @map("user_id") @db.Uuid
+  channel   NotificationChannel
+  template  String
+  payload   Json?
+  status    NotificationStatus  @default(QUEUED)
+  sentAt    DateTime?           @map("sent_at") @db.Timestamptz(6)
+  createdAt DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+model SystemSetting {
+  key         String   @id
+  value       Json
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy   User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("system_settings")
+}

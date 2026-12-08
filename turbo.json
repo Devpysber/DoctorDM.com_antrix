@@ -3,28 +3,28 @@
   "globalEnv": ["NODE_ENV", "DATABASE_URL", "TEST_DATABASE_URL"],
   "tasks": {
     "build": {
-      "dependsOn": ["^build", "^generate"],
-      "outputs": ["dist/**", ".next/**", "!.next/cache/**", "generated/**"]
+      "dependsOn": ["^build", "^generate", "generate"],
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**", "generated/**", "src/generated/**"]
     },
     "generate": {
-      "outputs": ["generated/**"]
+      "outputs": ["generated/**", "src/generated/**"]
     },
     "dev": {
-      "dependsOn": ["^build", "^generate"],
+      "dependsOn": ["^build", "^generate", "generate"],
       "cache": false,
       "persistent": true
     },
     "lint": {
-      "dependsOn": ["^build", "^generate"]
+      "dependsOn": ["^build", "^generate", "generate"]
     },
     "typecheck": {
-      "dependsOn": ["^build", "^generate"]
+      "dependsOn": ["^build", "^generate", "generate"]
     },
     "test": {
-      "dependsOn": ["^build", "^generate"]
+      "dependsOn": ["^build", "^generate", "generate"]
     },
     "test:integration": {
-      "dependsOn": ["^build", "^generate"],
+      "dependsOn": ["^build", "^generate", "generate"],
       "cache": false
     }
   }
