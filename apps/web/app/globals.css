@@ -1,0 +1,8 @@
+@import 'tailwindcss';
+@import '@doctordm/ui/styles.css';
+@source '../../../packages/ui/src';
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+}
