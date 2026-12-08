@@ -128,3 +128,84 @@ export const claimDecisionSchema = z
     path: ['verification'],
   });
 export type ClaimDecisionInput = z.infer<typeof claimDecisionSchema>;
+
+// ── Professional dashboard (PRD part 11) ─────────────────────────────────────
+
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((v) => (v === '' ? null : v))
+    .nullable();
+
+/** Details the profile owner may change directly: they are not verified fields. */
+export const professionalDetailsSchema = z
+  .object({
+    professionalTitle: optionalText(120).optional(),
+    about: optionalText(2000).optional(),
+  })
+  .refine((d) => d.professionalTitle !== undefined || d.about !== undefined, {
+    message: 'Nothing to update',
+  });
+export type ProfessionalDetailsInput = z.infer<typeof professionalDetailsSchema>;
+
+const DAY = '(mon|tue|wed|thu|fri|sat|sun)';
+/** Consultation hours at one practice location, e.g. { days: "mon-fri", hours: "10:00-14:00" }. */
+export const consultationHoursSchema = z.object({
+  hours: z
+    .array(
+      z.object({
+        days: z
+          .string()
+          .trim()
+          .toLowerCase()
+          .regex(new RegExp(`^${DAY}(-${DAY})?$`), 'Use a day or range, like mon or mon-fri'),
+        hours: z
+          .string()
+          .trim()
+          .toLowerCase()
+          .regex(
+            /^(closed|([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d)$/,
+            'Use 24-hour times like 10:00-14:00, or closed',
+          ),
+      }),
+    )
+    .max(7),
+});
+export type ConsultationHoursInput = z.infer<typeof consultationHoursSchema>;
+
+/** Changes to verified or public-trust fields go to staff review (PRD 11.3). */
+export const profileChangeRequestSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('NAME'),
+    fullName: z.string().trim().min(3).max(150),
+    reason: z.string().trim().min(10, 'Explain why the name should change').max(1000),
+  }),
+  z.object({
+    kind: z.literal('QUALIFICATION_ADD'),
+    qualificationId: z.uuid(),
+    awardingInstitution: z.string().trim().max(200).optional(),
+    completionYear: z.coerce.number().int().min(1950).max(new Date().getFullYear()).optional(),
+    reason: z.string().trim().max(1000).optional(),
+  }),
+  z.object({
+    kind: z.literal('AFFILIATION_ADD'),
+    institutionId: z.uuid(),
+    role: z.string().trim().max(120).optional(),
+    reason: z.string().trim().max(1000).optional(),
+  }),
+]);
+export type ProfileChangeRequestInput = z.infer<typeof profileChangeRequestSchema>;
+
+/** Staff decision on a profile change request. A note is required when rejecting. */
+export const profileChangeDecisionSchema = z
+  .object({
+    action: z.enum(['APPROVE', 'REJECT']),
+    note: z.string().trim().max(1000).optional(),
+  })
+  .refine((d) => d.action === 'APPROVE' || (d.note && d.note.length >= 5), {
+    message: 'Explain why the change is rejected',
+    path: ['note'],
+  });
+export type ProfileChangeDecisionInput = z.infer<typeof profileChangeDecisionSchema>;

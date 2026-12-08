@@ -35,3 +35,21 @@ The API is documented by OpenAPI generated from the code. This file states the c
 | GET    | `/api/v1/admin/seo/settings`         | SEO ✓         | Search integrations and IndexNow status (`settings.manage`) |
 | PUT    | `/api/v1/admin/seo/settings`         | SEO ✓         | Save search integrations; audited (`settings.manage`)       |
 | POST   | `/api/v1/admin/seo/indexnow`         | SEO ✓         | Submit given URLs, or all changed profiles, to IndexNow     |
+
+### Professional dashboard (PRD part 11)
+
+All routes need a session and an active `professional_account_users` row for the profile (granted when a claim is approved); other users get 404. Writes reject cross-site `Origin`.
+
+| Method | Path                                                                 | Description                                                                 |
+| ------ | -------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| GET    | `/api/v1/me/professionals`                                           | Profiles the user manages                                                   |
+| GET    | `/api/v1/me/professionals/{id}`                                      | Overview: label, registration checks, qualifications, missing info, history |
+| GET    | `/api/v1/me/professionals/{id}/options?q=`                           | Qualifications for the profession; institutions matching `q`                |
+| PATCH  | `/api/v1/me/professionals/{id}/details`                              | Title and introduction; applied at once and recorded                        |
+| PUT    | `/api/v1/me/professionals/{id}/affiliations/{affiliationId}/hours`   | Consultation hours; applied at once and recorded                            |
+| POST   | `/api/v1/me/professionals/{id}/change-requests`                      | `NAME` (owner only), `QUALIFICATION_ADD` (owner only), `AFFILIATION_ADD`    |
+| POST   | `/api/v1/me/professionals/{id}/change-requests/{requestId}/withdraw` | Withdraw a pending request                                                  |
+| GET    | `/api/v1/admin/profile-changes?status=`                              | Staff queue (`profile_changes.review`)                                      |
+| POST   | `/api/v1/admin/profile-changes/{id}/decision`                        | `APPROVE` applies the change in the same transaction; `REJECT` needs a note |
+
+Every change, direct or reviewed, is a `profile_change_requests` row (old value, new value, requested by, reviewed by, status, dates, note) plus an `audit_logs` entry. Staff cannot decide their own requests.

@@ -1,0 +1,20 @@
+{
+  "name": "doctordm-staging-preview-app",
+  "private": true,
+  "type": "module",
+  "description": "DoctorDM 2.0 staging preview bundle. Sample data only. Not for production.",
+  "main": "server.mjs",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "echo 'Prebuilt bundle: nothing to build'",
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.2",
+    "@electric-sql/pglite-postgis": "0.3.2",
+    "@electric-sql/pglite-socket": "0.3.2",
+    "hash-wasm": "4.13.0"
+  }
+}

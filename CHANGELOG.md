@@ -20,6 +20,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 - API validation errors now include each field's message (`details.issues`), so web forms show field errors again (Zod 4 hid them).
 
+## [Unreleased] — Public website redesign (search first)
+
+### Changed
+
+- Homepage is search first: one joined city, locality and search bar, popular-specialty chips, quick-pick tiles (doctor, clinics, hospitals, claim), a "Not sure which specialist you need?" grid that maps plain-language concerns to a specialty (navigation only, not medical advice), round specialty tiles, city chips and a "How DoctorDM works" strip.
+- Search results (doctors, clinics, hospitals): filters move from a tall sidebar to a chip bar under the heading; doctor results are full-width rows with qualifications, years since first qualification, clinic, locality and View profile, Directions and Call actions; a side panel explains neutral ordering and the claim flow. Headings name the specialty and city.
+- Professional profile: qualifications, years since first qualification and area in the header; a "Practises at" card with address, hours, Get directions and phone; a Call and Directions bar fixed to the bottom on phones. Institution profiles get Call and Directions in the header and the same mobile bar.
+- Footer: "Popular searches" links to city and city × specialty pages with at least 3 listings.
+- Still no ratings, reviews, patient stories, fees or sponsored placement anywhere (PRD 17.6, medical council advertising rules).
+
 ## [Unreleased] — Directory data: listing import
 
 ### Added
@@ -29,6 +39,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Dedupe: exact listing id, then phone, website domain or name within the same PIN code; near-identical names in one PIN code go to `duplicate_candidates` for staff. The same file is never imported twice unless `--force`. Claimed records are never edited by an import.
 - Not imported by design: ratings and review counts (PRD 17.6), photos, opening-hours text, scraped emails, non-healthcare businesses, listings outside India, and any file that is not a listing export (contact lists, ad leads and patient lists are refused by their columns).
 - Unit tests for normalisation (`pnpm --filter @doctordm/database test`) and an integration test of the importer with a `[SAMPLE]` fixture.
+
+## [Unreleased] — Milestone 5 (part): professional dashboard
+
+### Added
+
+- Professional dashboard at `/dashboard/professional/` (PRD part 11): overview with profile status, pending changes and missing information; edit title and introduction; consultation hours per practice location; verification summary; requests for name corrections, new qualifications and new hospitals or clinics; full change history with withdraw.
+- Staff page `/admin/profile-changes/` to approve or reject requests (permission `profile_changes.review`). Approval applies the change in one transaction. Every change is recorded in `profile_change_requests` and `audit_logs`.
+- API module `profiles` with 10 integration tests.
+
+### Changed
+
+- Brand primary colour switched from teal to blue.
 
 ## [Unreleased] — Milestone 2: profile claiming
 

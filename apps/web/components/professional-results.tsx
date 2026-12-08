@@ -27,9 +27,9 @@ export async function ProfessionalResults({
           No professionals are listed here yet.
         </p>
       ) : (
-        <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-5 space-y-4">
           {result.items.map((p) => (
-            <ProfessionalCard key={p.id} p={p} />
+            <ProfessionalCard key={p.id} p={p} layout="row" />
           ))}
         </div>
       )}
