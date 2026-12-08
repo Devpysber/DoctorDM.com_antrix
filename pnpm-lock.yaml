@@ -214,6 +214,9 @@ importers:
 
   packages/database:
     dependencies:
+      '@doctordm/validation':
+        specifier: workspace:*
+        version: link:../validation
       '@prisma/adapter-pg':
         specifier: 7.10.1
         version: 7.10.1
@@ -236,9 +239,6 @@ importers:
       '@doctordm/shared':
         specifier: workspace:*
         version: link:../shared
-      '@doctordm/validation':
-        specifier: workspace:*
-        version: link:../validation
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.4

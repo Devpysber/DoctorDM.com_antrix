@@ -86,3 +86,49 @@ DELETE FROM institutions WHERE id IN (
   SELECT institution_id FROM import_rows WHERE batch_id = '<batch id>' AND outcome = 'CREATED');
 DELETE FROM import_batches WHERE id = '<batch id>';
 ```
+
+## Admin import wizard
+
+Staff with the `listings.import` permission (Operations Manager, Super Administrator) import from the admin
+site at **/admin/imports/**, under _Listings & claims_ in the staff sidebar. The wizard runs the same engine as
+the command line (`ImportEngine` in `import/load.ts`), so every rule above applies.
+
+1. **Upload file**: CSV or XLSX up to 20 MB and 50,000 rows, or **Google Sheet sync** (paste a sheet shared as
+   "anyone with the link can view"; the API builds the `docs.google.com/…/export?format=csv` URL itself and
+   contacts no other host). A sample CSV template is offered (`GET /api/v1/admin/imports/template.csv`).
+   A file with a patient-data column (patient, diagnosis, prescription, Aadhaar, date of birth…) is refused.
+2. **Analyze**: rows, columns, the detected source, and the columns that are always left out (ratings,
+   reviews, scores, emails, photos, social links, opening hours, fees).
+3. **Column mapping**: each column is mapped to a DoctorDM field or ignored. Google Maps and Bing exports and
+   the template map themselves. Name and an address or PIN code are required.
+4. **Duplicates & cities**: a dry run of the whole file lists rows that match existing listings (and how)
+   or repeat an earlier row, and the cities found (new ones marked). Unticking a city skips its rows
+   (`EXCLUDED_CITY`).
+5. **Preview & confirm**: totals by type and skip reason, the first 200 rows, a required _source note_,
+   "show on the public site" (default on) and "update listings that already exist".
+6. **Progress**: the import runs in the API process; the page polls it. It can be stopped, and an import
+   interrupted by a restart can be resumed (rows already done are kept). The uploaded file is deleted when
+   the import ends.
+
+**Import history** (`/admin/imports/history/`) lists every batch (CLI included) with who ran it, the source
+note and totals, and shows every row's outcome. **All listings** (`/admin/listings/`) lists every institution
+and doctor, newest first.
+
+**Update existing listings**: off by default (existing records only gain an empty phone, website or
+coordinates). When on, an unclaimed record takes the row's non-empty name, type, website, phone, street
+address and coordinates; the old values go to `import_rows.previous`. Records that are claimed, under claim
+or verification, or have account users are never changed, whatever the option says.
+
+**Doctors**: a row is a doctor when its type says so, or it has a practice name, qualifications or a
+registration number. The doctor's practice (practice name + address) is matched or created like any listing
+and linked with affiliation status `FROM_SOURCE`. Specialties, qualifications and the registration council are
+matched against reference data; anything unknown is noted on the row, never created. The category comes from
+the row, else the qualification, council or specialty. Registrations are stored with status `UNKNOWN` and
+degrees as `UNVERIFIED`: an import never verifies anyone. Doctors are matched by council + registration number,
+else name at the same practice, else listing id. A doctor with neither a practice nor a registration number is
+skipped (`NO_PRACTICE_OR_REGISTRATION`).
+
+API (all under `/api/v1/admin/imports`, `listings.import` required): `GET /` history, `GET /fields`,
+`GET /template.csv`, `POST /upload`, `GET|PUT /sheet`, `POST /sheet/sync`, `GET /:id`, `GET /:id/rows`,
+`POST /:id/analyze`, `POST /:id/start`, `POST /:id/resume`, `POST /:id/cancel`; and `GET /api/v1/admin/listings`.
+Upload, start, resume, cancel, completion and sheet changes are written to `audit_logs`.

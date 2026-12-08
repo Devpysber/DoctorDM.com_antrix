@@ -119,3 +119,44 @@ export function detectFormat(path: string): SourceFormat {
 export function readSource(path: string, format = detectFormat(path)): Promise<SourceRow[]> {
   return format === 'bing-maps-xlsx' ? readBingMapsXlsx(path) : readGoogleMapsCsv(path);
 }
+
+export interface Table {
+  headers: string[];
+  rows: { rowNumber: number; record: Record<string, string | number | null> }[];
+}
+
+/** Any CSV or XLSX (first sheet) as headers + rows, for the admin wizard's column mapping. */
+export async function readTable(bytes: Buffer, fileName: string): Promise<Table> {
+  if (/\.xlsx$/i.test(fileName)) {
+    const wb = new ExcelJS.Workbook();
+    // ExcelJS's Buffer type predates Node's generic Buffer<ArrayBuffer>.
+    await wb.xlsx.load(bytes as unknown as ArrayBuffer);
+    const ws = wb.worksheets[0];
+    if (!ws) throw new Error('The workbook has no sheets.');
+    const headers = (ws.getRow(1).values as unknown[]).slice(1).map(str);
+    const rows: Table['rows'] = [];
+    ws.eachRow((row, n) => {
+      if (n === 1) return;
+      const values = (row.values as unknown[]).slice(1);
+      const record: Record<string, string | number | null> = {};
+      headers.forEach((h, i) => {
+        const v = values[i];
+        record[h] = typeof v === 'number' ? v : str(v) || null;
+      });
+      rows.push({ rowNumber: n, record });
+    });
+    return { headers: headers.filter(Boolean), rows };
+  }
+  if (!/\.(csv|txt)$/i.test(fileName)) throw new Error('Upload a .csv or .xlsx file.');
+  const lines = parse(bytes.toString('utf8'), {
+    bom: true,
+    skip_empty_lines: true,
+    relax_column_count: true,
+    trim: true,
+  }) as string[][];
+  const headers = (lines[0] ?? []).map((h) => h.trim());
+  const records = lines
+    .slice(1)
+    .map((cells) => Object.fromEntries(headers.map((h, i) => [h, cells[i] ?? ''])));
+  return { headers, rows: records.map((record, i) => ({ rowNumber: i + 2, record })) };
+}
