@@ -77,6 +77,31 @@ async function backup(db, dir, label) {
   console.log(`Database backup written: ${path.basename(file)}`);
 }
 
+/**
+ * Where an initial data tarball may have been put: DDM_INITIAL_DATA, then any .tar.gz in the
+ * data directory itself (initial.tar.gz first), then the same names one folder up.
+ */
+export function findInitialData(dataRoot) {
+  const found = [];
+  const uploaded = process.env.DDM_INITIAL_DATA?.trim();
+  if (uploaded) found.push(uploaded);
+  for (const dir of [dataRoot, path.dirname(dataRoot)]) {
+    found.push(path.join(dir, 'initial.tar.gz'), path.join(dir, 'ddm-initial-data.tar.gz'));
+    if (dir === dataRoot && fs.existsSync(dir)) {
+      for (const f of fs.readdirSync(dir).sort()) {
+        if (f.endsWith('.tar.gz')) found.push(path.join(dir, f));
+      }
+    }
+  }
+  return found.find((f) => {
+    try {
+      return fs.statSync(f).isFile();
+    } catch {
+      return false;
+    }
+  });
+}
+
 export function preparePersistentDatabase({ dataRoot, migrationsDir }) {
   if (!path.isAbsolute(dataRoot)) throw new Error('DDM_DATA_DIR must be an absolute path');
   fs.mkdirSync(dataRoot, { recursive: true, mode: 0o700 });
@@ -109,15 +134,40 @@ export function preparePersistentDatabase({ dataRoot, migrationsDir }) {
       }
     }, HEARTBEAT_MS).unref();
 
-    const fresh = !fs.existsSync(path.join(pgdata, 'PG_VERSION'));
     const initial = path.join(dataRoot, 'initial.tar.gz');
-    // DDM_INITIAL_DATA: a tarball uploaded somewhere the host's file upload can reach (such as
-    // public_html). It is moved into the data directory so it does not stay web-reachable.
-    const uploaded = process.env.DDM_INITIAL_DATA?.trim();
-    if (fresh && uploaded && !fs.existsSync(initial) && fs.existsSync(uploaded)) {
-      fs.copyFileSync(uploaded, initial);
-      fs.rmSync(uploaded, { force: true });
-      console.log('Moved DDM_INITIAL_DATA into the data directory');
+    const loadedMarker = path.join(dataRoot, 'initial.loaded');
+    const source = findInitialData(dataRoot);
+    if (source && source !== initial) {
+      fs.copyFileSync(source, initial);
+      // An upload in a web-reachable folder is removed once copied.
+      if (source === process.env.DDM_INITIAL_DATA?.trim()) fs.rmSync(source, { force: true });
+      console.log(`Copied initial data from ${source}`);
+    }
+    if (!source && !fs.existsSync(loadedMarker)) {
+      const list = (d) => (fs.existsSync(d) ? fs.readdirSync(d).join(', ') : '(missing)');
+      console.warn(
+        `No initial data found. ${dataRoot}: ${list(dataRoot)}; ` +
+          `${path.dirname(dataRoot)}: ${list(path.dirname(dataRoot))}`,
+      );
+    }
+    let fresh = !fs.existsSync(path.join(pgdata, 'PG_VERSION'));
+    // A database created empty before the initial data arrived is set aside, never one with data.
+    if (!fresh && fs.existsSync(initial) && !fs.existsSync(loadedMarker)) {
+      const probe = await PGlite.create({ dataDir: pgdata, extensions: { postgis, pg_trgm } });
+      const { rows } = await probe
+        .query(
+          'SELECT (SELECT count(*) FROM institutions)::int + (SELECT count(*) FROM professionals)::int AS n',
+        )
+        .catch(() => ({ rows: [{ n: 0 }] }));
+      await probe.close();
+      if (rows[0].n === 0) {
+        const aside = `${pgdata}.empty-${Date.now()}`;
+        fs.renameSync(pgdata, aside);
+        console.log(`Set aside an empty database (${path.basename(aside)}) to load initial data`);
+        fresh = true;
+      } else {
+        fs.writeFileSync(loadedMarker, 'existing data kept\n');
+      }
     }
     let loadDataDir;
     if (fresh && fs.existsSync(initial)) {
@@ -141,6 +191,7 @@ export function preparePersistentDatabase({ dataRoot, migrationsDir }) {
 
     fs.rmSync(socketPath, { force: true }); // left over from a crash
     await startPgliteSocket(db, socketPath);
+    if (loadDataDir) fs.writeFileSync(loadedMarker, `${new Date().toISOString()}\n`);
     console.log('Database ready (persistent)');
 
     const latest = () =>

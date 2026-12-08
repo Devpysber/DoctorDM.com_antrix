@@ -38,20 +38,24 @@ const apiRoot = path.join(appRoot, 'api');
 // With DDM_DATA_DIR set, the database lives on disk there and survives restarts and
 // redeploys (see persistent-db.mjs). Without it, an in-memory copy of the sample snapshot.
 const dataRoot = process.env.DDM_DATA_DIR?.trim();
-const initialUpload = process.env.DDM_INITIAL_DATA?.trim();
-// DDM_INITIAL_DATA set but neither it nor a database exists yet: the upload has not arrived.
-// Run on the sample snapshot instead of creating an empty database; restart after uploading.
+const persistent = dataRoot ? await import('./persistent-db.mjs') : null;
+// No database and no initial data found yet: run on the sample snapshot rather than create an
+// empty database (set DDM_ALLOW_EMPTY_DB=yes to start empty on purpose). Restart after uploading.
 const awaitingUpload =
   dataRoot &&
-  initialUpload &&
+  process.env.DDM_ALLOW_EMPTY_DB !== 'yes' &&
   !fs.existsSync(path.join(dataRoot, 'pgdata/PG_VERSION')) &&
-  !fs.existsSync(path.join(dataRoot, 'initial.tar.gz')) &&
-  !fs.existsSync(initialUpload);
-if (awaitingUpload) console.warn('DDM_INITIAL_DATA not found yet: serving the sample snapshot');
+  !persistent.findInitialData(dataRoot);
+if (awaitingUpload) {
+  const list = (d) => (fs.existsSync(d) ? fs.readdirSync(d).join(', ') : '(missing)');
+  console.warn(
+    `No initial data found: serving the sample snapshot. ${dataRoot}: ${list(dataRoot)}; ` +
+      `${path.dirname(dataRoot)}: ${list(path.dirname(dataRoot))}`,
+  );
+}
 let socketDir;
 let openDatabase;
 if (dataRoot && !awaitingUpload) {
-  const persistent = await import('./persistent-db.mjs');
   const opened = persistent.preparePersistentDatabase({
     dataRoot,
     migrationsDir: path.join(appRoot, 'migrations'),
