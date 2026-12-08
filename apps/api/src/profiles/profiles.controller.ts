@@ -15,6 +15,7 @@ import {
 import { ApiTags } from '@nestjs/swagger';
 import {
   consultationHoursSchema,
+  onlineConsultationSchema,
   professionalDetailsSchema,
   profileChangeDecisionSchema,
   profileChangeRequestSchema,
@@ -28,6 +29,7 @@ import { ProfilesService } from './profiles.service';
 
 class DetailsDto extends createZodDto(professionalDetailsSchema) {}
 class HoursDto extends createZodDto(consultationHoursSchema) {}
+class OnlineConsultationDto extends createZodDto(onlineConsultationSchema) {}
 class ChangeDecisionDto extends createZodDto(profileChangeDecisionSchema) {}
 class OptionsQuery extends createZodDto(z.object({ q: z.string().max(100).optional() })) {}
 class ChangeQueueQuery extends createZodDto(
@@ -70,6 +72,17 @@ export class ProfessionalDashboardController {
     @Req() req: AuthedRequest,
   ) {
     return this.profiles.updateDetails(a, uuid(id), body, clientInfo(req));
+  }
+
+  /** Says whether the professional consults online, with a link to their own booking page. */
+  @Put(':id/online-consultation')
+  onlineConsultation(
+    @CurrentAuth() a: AuthContext,
+    @Param('id') id: string,
+    @Body() body: OnlineConsultationDto,
+    @Req() req: AuthedRequest,
+  ) {
+    return this.profiles.updateOnlineConsultation(a, uuid(id), body, clientInfo(req));
   }
 
   @Put(':id/affiliations/:affiliationId/hours')

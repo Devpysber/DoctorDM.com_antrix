@@ -13,11 +13,15 @@ import {
 } from '@doctordm/shared';
 import {
   CLAIM_DOCUMENT_MAX_BYTES,
+  CLAIM_REQUIRED_DOCUMENTS,
+  NEW_LISTING_REQUIRED_DOCUMENTS,
   type ClaimDecisionInput,
+  type NewListingApplicationInput,
   type StartProfessionalClaimInput,
   normalizeRegistrationNumber,
+  slugify,
 } from '@doctordm/validation';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
 import type { AuthContext } from '../auth/auth.types';
 import { CodesService } from '../auth/codes.service';
@@ -30,7 +34,26 @@ type Tx = Prisma.TransactionClient;
 /** Statuses in which the claimant may still add documents. */
 const DOCUMENT_STATUSES: ClaimStatus[] = ['AWAITING_DOCUMENTS', 'ADDITIONAL_INFORMATION_REQUIRED'];
 const MAX_DOCUMENTS = 8;
-const REQUIRED_DOCUMENTS: ClaimDocumentType[] = ['REGISTRATION_CERTIFICATE', 'GOVERNMENT_ID'];
+/** Practo asks for registration, degree and ID; a new listing needs all three, a claim two. */
+export const requiredDocuments = (createsListing: boolean): readonly ClaimDocumentType[] =>
+  createsListing ? NEW_LISTING_REQUIRED_DOCUMENTS : CLAIM_REQUIRED_DOCUMENTS;
+/** Provenance for records created from a professional's own application. */
+const OWNER_SUBMISSION_SOURCE = {
+  code: 'OWNER_SUBMISSION',
+  name: 'Submitted by the professional',
+  kind: 'OWNER_SUBMISSION',
+  licenceNotes:
+    'Details supplied by the professional in a new-listing application and checked by DoctorDM staff before publication.',
+} as const;
+/** Statuses in which a claim is still open (matches the partial unique indexes). */
+const OPEN_STATUSES: ClaimStatus[] = [
+  'DRAFT',
+  'SUBMITTED',
+  'PENDING_CONTACT_VERIFICATION',
+  'AWAITING_DOCUMENTS',
+  'UNDER_REVIEW',
+  'ADDITIONAL_INFORMATION_REQUIRED',
+];
 /** Registration checks are repeated yearly (PRD 6.4 "Verification Expired"). */
 const REVERIFY_AFTER_MS = 365 * 24 * 3_600_000;
 
@@ -63,7 +86,12 @@ export class ClaimsService {
       throw new ForbiddenException('Verify your account email before claiming a profile.');
     const db = this.prisma.db;
     const professional = await db.professional.findFirst({
-      where: { id: input.professionalId, recordStatus: 'ACTIVE', deletedAt: null },
+      where: {
+        id: input.professionalId,
+        recordStatus: 'ACTIVE',
+        visibility: 'PUBLIC',
+        deletedAt: null,
+      },
     });
     if (!professional) throw new NotFoundException('Profile not found.');
     if (professional.isClaimed) {
@@ -138,6 +166,136 @@ export class ClaimsService {
         throw new ConflictException('You already have an open claim for this profile.');
       throw e;
     }
+  }
+
+  /**
+   * A doctor who is not listed yet applies for a new listing. This creates a HIDDEN professional
+   * record and a claim on it in one transaction; staff approval publishes the record.
+   */
+  async startNewListing(auth: AuthContext, input: NewListingApplicationInput) {
+    if (!auth.emailVerified)
+      throw new ForbiddenException('Verify your account email before applying for a listing.');
+    const db = this.prisma.db;
+    const [category, authority, specialty, source] = await Promise.all([
+      db.professionalCategory.findUnique({ where: { id: input.categoryId } }),
+      db.registrationAuthorityCategory.findUnique({
+        where: {
+          authorityId_categoryId: {
+            authorityId: input.registrationAuthorityId,
+            categoryId: input.categoryId,
+          },
+        },
+      }),
+      input.specialtyId ? db.specialty.findUnique({ where: { id: input.specialtyId } }) : null,
+      db.dataSource.upsert({
+        where: { code: 'OWNER_SUBMISSION' },
+        update: {},
+        create: OWNER_SUBMISSION_SOURCE,
+      }),
+    ]);
+    if (!category) throw new BadRequestException('Choose a professional category.');
+    if (!authority)
+      throw new BadRequestException(
+        'This council does not register professionals of this category.',
+      );
+    if (input.specialtyId && !specialty) throw new BadRequestException('Unknown specialty.');
+
+    // Already listed under this registration? Send them to claim that profile instead.
+    const existing = await db.professionalRegistration.findUnique({
+      where: {
+        authorityId_registrationNumberNormalized: {
+          authorityId: input.registrationAuthorityId,
+          registrationNumberNormalized: normalizeRegistrationNumber(input.registrationNumber),
+        },
+      },
+      include: { professional: { select: { slug: true, visibility: true } } },
+    });
+    if (existing) {
+      throw new ConflictException(
+        existing.professional.visibility === 'PUBLIC'
+          ? `A profile with this registration number is already listed. Claim it at /claim-profile/${existing.professional.slug}/ instead.`
+          : 'An application for this registration number is already being reviewed.',
+      );
+    }
+    const open = await db.claim.count({
+      where: { claimantUserId: auth.userId, createsListing: true, status: { in: OPEN_STATUSES } },
+    });
+    if (open > 0)
+      throw new ConflictException(
+        'You already have a listing application in progress. Continue it from your account.',
+      );
+
+    const base = slugify(
+      [input.fullName, specialty?.name ?? category.name, input.city].filter(Boolean).join(' '),
+    );
+    const claim = await db.$transaction(async (tx) => {
+      let slug = base;
+      while (await tx.professional.findUnique({ where: { slug }, select: { id: true } })) {
+        slug = `${base.slice(0, 72)}-${randomBytes(3).toString('hex')}`;
+      }
+      const professional = await tx.professional.create({
+        data: {
+          slug,
+          fullName: input.fullName,
+          professionalTitle: input.professionalTitle,
+          categoryId: category.id,
+          visibility: 'HIDDEN',
+          ...(specialty && {
+            specialties: { create: { specialtyId: specialty.id, isPrimary: true } },
+          }),
+        },
+      });
+      const [row] = await tx.$queryRaw<
+        { seq: bigint }[]
+      >`SELECT nextval('claim_reference_seq') AS seq`;
+      const created = await tx.claim.create({
+        data: {
+          reference: formatClaimReference(new Date().getUTCFullYear(), Number(row!.seq)),
+          type: 'PROFESSIONAL',
+          professionalId: professional.id,
+          claimantUserId: auth.userId,
+          createsListing: true,
+          status: 'DRAFT',
+          submittedFullName: input.fullName,
+          submittedEmail: input.email,
+          submittedMobile: input.mobile,
+          submittedCity: input.city,
+          registrationAuthorityId: input.registrationAuthorityId,
+          submittedRegistrationNumber: input.registrationNumber,
+          declarationAcceptedAt: new Date(),
+          privacyNoticeAcceptedAt: new Date(),
+        },
+      });
+      await tx.recordSource.create({
+        data: {
+          professionalId: professional.id,
+          dataSourceId: source.id,
+          sourceReference: created.reference,
+          collectedAt: new Date(),
+        },
+      });
+      await this.transition(tx, created.id, 'SUBMITTED', auth.userId, 'New listing application');
+      await this.transition(
+        tx,
+        created.id,
+        'PENDING_CONTACT_VERIFICATION',
+        null,
+        'Contact code sent',
+      );
+      await this.audit.log(
+        {
+          actorId: auth.userId,
+          action: 'claim.new_listing_created',
+          entityType: 'claim',
+          entityId: created.id,
+          after: { professionalId: professional.id, slug },
+        },
+        tx,
+      );
+      return created;
+    });
+    await this.sendContactCode(auth.userId, claim.id, claim.submittedEmail, claim.reference);
+    return this.getForClaimant(auth, claim.reference);
   }
 
   async resendContactCode(auth: AuthContext, reference: string) {
@@ -232,7 +390,7 @@ export class ClaimsService {
         })
       ).map((d) => d.documentType),
     );
-    const missing = REQUIRED_DOCUMENTS.filter((t) => !types.has(t));
+    const missing = requiredDocuments(claim.createsListing).filter((t) => !types.has(t));
     if (missing.length)
       throw new BadRequestException(`Upload these documents first: ${missing.join(', ')}.`);
     await this.prisma.db.$transaction(async (tx) => {
@@ -272,6 +430,7 @@ export class ClaimsService {
     return claims.map((c) => ({
       reference: c.reference,
       status: c.status,
+      createsListing: c.createsListing,
       createdAt: c.createdAt,
       professional: c.professional,
     }));
@@ -291,6 +450,8 @@ export class ClaimsService {
     return {
       reference: claim.reference,
       status: claim.status,
+      createsListing: claim.createsListing,
+      requiredDocuments: requiredDocuments(claim.createsListing),
       professional: claim.professional,
       submittedFullName: claim.submittedFullName,
       submittedEmail: claim.submittedEmail,
@@ -331,6 +492,7 @@ export class ClaimsService {
     return claims.map((c) => ({
       reference: c.reference,
       status: c.status,
+      createsListing: c.createsListing,
       submittedFullName: c.submittedFullName,
       professional: c.professional,
       registrationAuthority: c.registrationAuthority?.shortName ?? null,
@@ -363,6 +525,7 @@ export class ClaimsService {
     const { documents, ...rest } = claim;
     return {
       ...rest,
+      requiredDocuments: requiredDocuments(claim.createsListing),
       // Storage keys never leave the API.
       documents: documents.map(({ storageKey: _key, ...d }) => d),
     };
@@ -418,7 +581,8 @@ export class ClaimsService {
         });
         await tx.professional.update({
           where: { id: claim.professionalId },
-          data: { isClaimed: false },
+          // A listing that only exists because of this claim is taken down with it.
+          data: { isClaimed: false, ...(claim.createsListing && { visibility: 'HIDDEN' }) },
         });
       }
       await this.refreshProfessionalLabel(tx, claim.professionalId);
@@ -436,7 +600,9 @@ export class ClaimsService {
     });
 
     const message: Record<string, string> = {
-      APPROVED: `Your claim ${claim.reference} has been approved. You can now manage your DoctorDM profile.`,
+      APPROVED: claim.createsListing
+        ? `Your listing application ${claim.reference} has been approved. Your DoctorDM profile is now live and you can manage it from your dashboard.`
+        : `Your claim ${claim.reference} has been approved. You can now manage your DoctorDM profile.`,
       REJECTED: `Your claim ${claim.reference} was not approved. Reason: ${input.reason}`,
       ADDITIONAL_INFORMATION_REQUIRED: `We need more information for claim ${claim.reference}: ${input.reason}`,
       SUSPENDED: `Access granted by claim ${claim.reference} has been suspended. Reason: ${input.reason}`,
@@ -529,7 +695,13 @@ export class ClaimsService {
     });
     await tx.professional.update({
       where: { id: claim.professionalId },
-      data: { isClaimed: true, lastVerifiedAt: now, lastConfirmedAt: now },
+      data: {
+        isClaimed: true,
+        lastVerifiedAt: now,
+        lastConfirmedAt: now,
+        // A new listing goes live only now, after its registration has been checked.
+        ...(claim.createsListing && { visibility: 'PUBLIC' as const }),
+      },
     });
   }
 

@@ -102,6 +102,27 @@ export const startProfessionalClaimSchema = professionalClaimSchema.omit({
 });
 export type StartProfessionalClaimInput = z.infer<typeof startProfessionalClaimSchema>;
 
+/**
+ * A doctor who is not yet listed applies for a new listing (the Practo-style sign-up path).
+ * Same contact and registration fields as a claim, plus what a new record needs.
+ */
+export const newListingApplicationSchema = startProfessionalClaimSchema
+  .omit({ professionalId: true })
+  .extend({
+    categoryId: uuidSchema,
+    specialtyId: uuidSchema.optional(),
+    /** Qualifications as the professional writes them, e.g. "MBBS, MD (Medicine)". */
+    professionalTitle: z.string().trim().min(2).max(120),
+  });
+export type NewListingApplicationInput = z.infer<typeof newListingApplicationSchema>;
+
+/** Documents every claim needs; a new listing also needs the degree certificate. */
+export const CLAIM_REQUIRED_DOCUMENTS = ['REGISTRATION_CERTIFICATE', 'GOVERNMENT_ID'] as const;
+export const NEW_LISTING_REQUIRED_DOCUMENTS = [
+  ...CLAIM_REQUIRED_DOCUMENTS,
+  'DEGREE_CERTIFICATE',
+] as const;
+
 export const ClaimDecisionAction = {
   APPROVE: 'APPROVE',
   REJECT: 'REJECT',
@@ -149,6 +170,35 @@ export const professionalDetailsSchema = z
     message: 'Nothing to update',
   });
 export type ProfessionalDetailsInput = z.infer<typeof professionalDetailsSchema>;
+
+export const ONLINE_CONSULT_MODES = ['VIDEO', 'PHONE', 'CHAT'] as const;
+
+/**
+ * Online consultation, as a fact on the profile (not a DoctorDM service). The professional
+ * links their own booking page; DoctorDM never hosts, arranges or charges for consultations.
+ */
+export const onlineConsultationSchema = z
+  .object({
+    modes: z.array(z.enum(ONLINE_CONSULT_MODES)).max(3),
+    bookingUrl: z
+      .string()
+      .trim()
+      .max(300)
+      .transform((v) => (v === '' ? null : v))
+      .nullable()
+      .optional()
+      .refine(
+        // https only, a dotted host, no user:password@ part, no spaces.
+        (v) => v == null || /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?([/?#]\S*)?$/i.test(v),
+        'Enter a full https:// link to your booking page',
+      ),
+  })
+  .transform((d) => ({
+    modes: [...new Set(d.modes)],
+    // A link without any mode means nothing, so it is dropped.
+    bookingUrl: d.modes.length ? (d.bookingUrl ?? null) : null,
+  }));
+export type OnlineConsultationInput = z.infer<typeof onlineConsultationSchema>;
 
 const DAY = '(mon|tue|wed|thu|fri|sat|sun)';
 /** Consultation hours at one practice location, e.g. { days: "mon-fri", hours: "10:00-14:00" }. */
