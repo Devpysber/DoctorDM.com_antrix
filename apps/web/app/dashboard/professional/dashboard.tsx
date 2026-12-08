@@ -5,7 +5,6 @@ import { Button, Card, VerificationBadge } from '@doctordm/ui';
 import {
   BadgeCheck,
   Building2,
-  ClipboardList,
   FilePenLine,
   History,
   LayoutDashboard,
@@ -21,6 +20,7 @@ import { Field, FormError, Select, TextInput, inputCls } from '@/components/form
 import { ApiError, api, fieldErrors, getMe } from '@/lib/client-api';
 import { formatDateString, formatHours, professionalHref, splitSampleName } from '@/lib/format';
 import { changeFieldText, changeValueText } from '@/lib/profile-changes';
+import { OnboardingChecklist, onboardingPercent, onboardingSteps } from './onboarding-checklist';
 
 type Mine = { id: string; slug: string; fullName: string; role: string };
 type Change = {
@@ -43,6 +43,8 @@ type Overview = {
     fullName: string;
     professionalTitle: string | null;
     about: string | null;
+    onlineConsultModes: string[];
+    onlineConsultUrl: string | null;
     category: string;
     verificationLabel: VerificationLabel;
     isSample: boolean;
@@ -124,11 +126,15 @@ export function ProfessionalDashboard() {
       <Card className="mx-auto max-w-xl p-8 text-center">
         <h1 className="text-2xl font-bold">You do not manage a profile yet</h1>
         <p className="mt-2 text-muted-foreground">
-          Claim your profile first. Once our team approves the claim, your dashboard appears here.
+          Claim your existing profile, or apply for a new listing if you are not on DoctorDM yet.
+          Once our team approves it, your dashboard appears here.
         </p>
-        <div className="mt-6 flex justify-center gap-3">
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Button asChild>
             <Link href="/claim-profile/">Claim your profile</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/claim-profile/new/">Get listed</Link>
           </Button>
           <Button asChild variant="outline">
             <Link href="/account/">My account</Link>
@@ -140,6 +146,7 @@ export function ProfessionalDashboard() {
   const d = data!;
   const { name, isSample } = splitSampleName(d.profile.fullName);
   const pending = d.changes.filter((c) => c.status === 'PENDING');
+  const steps = onboardingSteps({ ...d.profile, ...d });
 
   return (
     <div className="grid gap-8 lg:grid-cols-[220px_1fr]">
@@ -219,24 +226,11 @@ export function ProfessionalDashboard() {
             <span className="text-2xl font-bold">{pending.length}</span>
           </Stat>
           <Stat label="Profile completeness">
-            <span className="text-2xl font-bold">
-              {Math.round(((5 - Math.min(d.missing.length, 5)) / 5) * 100)}%
-            </span>
+            <span className="text-2xl font-bold">{onboardingPercent(steps)}%</span>
           </Stat>
         </div>
 
-        {d.missing.length > 0 && (
-          <Card className="border-warning/40 bg-warning/10 p-5">
-            <h2 className="flex items-center gap-2 font-semibold">
-              <ClipboardList className="size-4" aria-hidden /> To complete your profile
-            </h2>
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
-              {d.missing.map((m) => (
-                <li key={m}>{m}</li>
-              ))}
-            </ul>
-          </Card>
-        )}
+        <OnboardingChecklist steps={steps} />
 
         <Section
           id="profile"
@@ -263,7 +257,7 @@ export function ProfessionalDashboard() {
                   </p>
                   <span className="text-sm">
                     {r.lastCheck
-                      ? r.lastCheck.result === 'MATCHED'
+                      ? r.lastCheck.result === 'CONFIRMED'
                         ? 'Checked against the register'
                         : `Last check: ${r.lastCheck.result.toLowerCase().replace(/_/g, ' ')}`
                       : 'Not checked yet'}
@@ -311,6 +305,7 @@ export function ProfessionalDashboard() {
           title="Practice information"
           intro="Where you practise and when patients can see you. Hours update on your profile straight away."
         >
+          <OnlineConsultationForm data={d} onDone={done} />
           {d.affiliations.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               No hospital or clinic yet. Add one under Corrections and additions.
@@ -448,6 +443,97 @@ function DetailsForm({ data, onDone }: { data: Overview; onDone: (m: string) => 
       <FormError message={error} />
       <Button type="submit" disabled={busy}>
         {busy ? 'Saving…' : 'Save details'}
+      </Button>
+    </form>
+  );
+}
+
+const CONSULT_MODES = [
+  { value: 'VIDEO', label: 'Video' },
+  { value: 'PHONE', label: 'Phone' },
+  { value: 'CHAT', label: 'Chat' },
+] as const;
+
+/** Online consultation is listed as a fact; patients book through the doctor's own service. */
+function OnlineConsultationForm({
+  data,
+  onDone,
+}: {
+  data: Overview;
+  onDone: (m: string) => Promise<void>;
+}) {
+  const [modes, setModes] = useState<string[]>(data.profile.onlineConsultModes);
+  const [url, setUrl] = useState(data.profile.onlineConsultUrl ?? '');
+  const { busy, error, fields, run } = useSubmit(onDone);
+  const verified = data.profile.verificationLabel === 'REGISTRATION_VERIFIED';
+
+  function toggle(mode: string) {
+    setModes((m) => (m.includes(mode) ? m.filter((x) => x !== mode) : [...m, mode]));
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    void run(
+      () =>
+        api(`/me/professionals/${data.profile.id}/online-consultation`, {
+          method: 'PUT',
+          json: { modes, bookingUrl: url },
+        }),
+      modes.length
+        ? 'Your online consultation details were saved.'
+        : 'Online consultation was removed from your profile.',
+    );
+  }
+
+  return (
+    <form onSubmit={submit} className="mb-6 space-y-4 rounded-lg border border-border p-4">
+      <div>
+        <p className="font-medium">Online consultation</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Tell patients if you consult online through your own service. DoctorDM shows this on your
+          profile with a link to your booking page. We do not host, arrange or take payment for
+          consultations.
+        </p>
+      </div>
+      <fieldset>
+        <legend className="text-sm font-medium text-secondary">I consult online by</legend>
+        <div className="mt-2 flex flex-wrap gap-4">
+          {CONSULT_MODES.map((m) => (
+            <label key={m.value} className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={modes.includes(m.value)}
+                onChange={() => toggle(m.value)}
+                className="h-4 w-4 accent-[var(--primary)]"
+              />
+              {m.label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <Field
+        label="Your booking page (optional)"
+        hint="A full https:// link to the page where patients book with you."
+        error={fields.bookingUrl}
+      >
+        <TextInput
+          type="url"
+          inputMode="url"
+          placeholder="https://"
+          value={url}
+          maxLength={300}
+          disabled={modes.length === 0}
+          onChange={(e) => setUrl(e.target.value)}
+        />
+      </Field>
+      {!verified && modes.length > 0 && (
+        <p className="text-xs text-muted-foreground">
+          This appears on your public profile once your registration is verified.
+        </p>
+      )}
+      <FormError message={error} />
+      <Button type="submit" variant="outline" disabled={busy}>
+        {busy ? 'Saving…' : 'Save online consultation'}
       </Button>
     </form>
   );

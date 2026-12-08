@@ -13,6 +13,7 @@ import {
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { OnlineConsultCard } from '@/components/online-consult';
 import { Breadcrumbs } from '@/components/page-header';
 import { Disclaimer, ProfileSection, ReportIncorrect } from '@/components/profile-parts';
 import { SampleTag } from '@/components/sample-tag';
@@ -235,6 +236,11 @@ export default async function ProfessionalPage({ params }: Props) {
         </div>
 
         <aside className="space-y-6">
+          <OnlineConsultCard
+            modes={p.onlineConsultModes}
+            bookingUrl={p.onlineConsultUrl}
+            verificationLabel={p.verificationLabel}
+          />
           <Card className="p-6">
             <h2 className="flex items-center gap-2 text-base font-semibold">
               <ShieldCheck className="h-5 w-5 text-primary" /> Verification

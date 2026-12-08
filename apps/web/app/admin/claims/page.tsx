@@ -13,6 +13,7 @@ import { formatDateString, splitSampleName } from '@/lib/format';
 type Row = {
   reference: string;
   status: string;
+  createsListing?: boolean;
   submittedFullName: string;
   professional: { fullName: string; slug: string; category: { name: string } } | null;
   registrationAuthority: string | null;
@@ -93,6 +94,7 @@ function Queue() {
                     >
                       {r.reference}
                     </Link>
+                    {r.createsListing && <NewListingTag />}
                   </td>
                   <td className="px-4 py-3">
                     {r.professional && splitSampleName(r.professional.fullName).name}
@@ -127,5 +129,14 @@ export default function AdminClaimsPage() {
     <Suspense>
       <Queue />
     </Suspense>
+  );
+}
+
+/** Marks a doctor who was not listed before: approving also publishes a new profile. */
+function NewListingTag() {
+  return (
+    <span className="mt-1 block w-fit rounded bg-primary-soft px-1.5 py-0.5 font-sans text-[11px] font-semibold text-primary">
+      New listing
+    </span>
   );
 }
