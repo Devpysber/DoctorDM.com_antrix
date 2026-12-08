@@ -3,6 +3,7 @@ import { FilterPanel, FilterSelect } from '@/components/filter-panel';
 import { InstitutionCard } from '@/components/institution-card';
 import { OrderingNote } from '@/components/ordering-note';
 import { PageHeader } from '@/components/page-header';
+import { ResultsAside } from '@/components/results-aside';
 import { Pagination } from '@/components/pagination';
 import {
   type InstitutionKind,
@@ -69,33 +70,32 @@ export async function InstitutionDirectory({
         title={city ? `${copy.title} in ${city.name}` : copy.title}
         intro={copy.intro}
         breadcrumbs={[{ label: copy.title }]}
-      />
-      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 lg:grid-cols-[280px_1fr]">
-        <aside className="lg:sticky lg:top-24 lg:self-start">
-          <FilterPanel action={copy.path} q={sp.q}>
-            <FilterSelect
-              name="city"
-              label="City"
-              value={sp.city}
-              anyLabel="All cities"
-              options={cities.map((c) => ({ value: c.slug, label: c.name }))}
-            />
-            <FilterSelect
-              name="locality"
-              label="Locality"
-              value={sp.locality}
-              anyLabel="Any locality"
-              options={localities.map((l) => ({ value: l.slug, label: l.name }))}
-            />
-            <FilterSelect
-              name="department"
-              label="Department"
-              value={sp.department}
-              anyLabel="Any department"
-              options={departments.map((d) => ({ value: d.slug, label: d.name }))}
-            />
-          </FilterPanel>
-        </aside>
+      >
+        <FilterPanel action={copy.path} q={sp.q}>
+          <FilterSelect
+            name="city"
+            label="City"
+            value={sp.city}
+            anyLabel="All cities"
+            options={cities.map((c) => ({ value: c.slug, label: c.name }))}
+          />
+          <FilterSelect
+            name="locality"
+            label="Locality"
+            value={sp.locality}
+            anyLabel="Any locality"
+            options={localities.map((l) => ({ value: l.slug, label: l.name }))}
+          />
+          <FilterSelect
+            name="department"
+            label="Department"
+            value={sp.department}
+            anyLabel="Any department"
+            options={departments.map((d) => ({ value: d.slug, label: d.name }))}
+          />
+        </FilterPanel>
+      </PageHeader>
+      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[1fr_300px]">
         <section aria-labelledby="results-heading">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="results-heading" className="text-lg font-semibold">
@@ -125,6 +125,7 @@ export async function InstitutionDirectory({
             params={{ q: sp.q, city: sp.city, locality: sp.locality, department: sp.department }}
           />
         </section>
+        <ResultsAside audience="institution" />
       </div>
     </>
   );

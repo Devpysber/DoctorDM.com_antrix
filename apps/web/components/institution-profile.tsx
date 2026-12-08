@@ -1,39 +1,69 @@
-import { Card, Chip, VerificationBadge } from '@doctordm/ui';
+import { Button, Card, Chip, VerificationBadge } from '@doctordm/ui';
 import type { VerificationLabel } from '@doctordm/shared';
 import {
   BadgeCheck,
   Building2,
   Clock,
   MapPin,
+  Navigation,
   Phone,
   ShieldCheck,
   Stethoscope,
   Wrench,
 } from 'lucide-react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { TrackEvent } from '@/components/analytics';
+import { JsonLd } from '@/components/json-ld';
 import { Breadcrumbs } from '@/components/page-header';
 import { Disclaimer, ProfileSection, ReportIncorrect } from '@/components/profile-parts';
 import { ProfessionalCard } from '@/components/professional-card';
 import { SampleTag } from '@/components/sample-tag';
 import { getInstitution, type InstitutionKind } from '@/lib/directory';
+import { institutionJsonLd } from '@/lib/jsonld';
 import {
+  directionsHref,
   formatDate,
   formatHours,
   institutionTypeText,
   scopeText,
   splitSampleName,
 } from '@/lib/format';
+import { openGraph } from '@/lib/site';
 
-export async function institutionMetadata(slug: string, kind: InstitutionKind) {
+export async function institutionMetadata(slug: string, kind: InstitutionKind): Promise<Metadata> {
   const i = await getInstitution(slug, kind);
   if (!i) return { title: 'Not found' };
-  const { name } = splitSampleName(i.name);
-  const city = i.branches[0]?.address?.city.name;
+  const { name, isSample } = splitSampleName(i.name);
+  const a = i.branches[0]?.address;
+  const city = a?.city.name;
+  const place = a ? [a.locality?.name, a.city.name].filter(Boolean).join(', ') : null;
+  const departments = [
+    ...new Set(
+      [...i.departments, ...i.branches.flatMap((b) => b.departments)].map((d) => d.department.name),
+    ),
+  ];
+  const description = [
+    `${name} is a ${institutionTypeText(i.type).toLowerCase()}${place ? ` in ${place}` : ''}.`,
+    departments.length ? `Departments: ${departments.slice(0, 5).join(', ')}.` : '',
+    'Address, timings, facilities and affiliated professionals on DoctorDM.',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const path = `/${kind}/${i.slug}/`;
   return {
     title: city ? `${name}, ${city}` : name,
-    description: `${name}: locations, departments, facilities and affiliated professionals on DoctorDM.`,
-    alternates: { canonical: `/${kind}/${i.slug}/` },
+    description,
+    alternates: { canonical: path },
+    openGraph: openGraph({
+      path,
+      title: city ? `${name}, ${city}` : name,
+      description,
+      image: `/og/${kind}/${i.slug}.png`,
+      imageAlt: name,
+    }),
+    ...(isSample ? { robots: { index: false, follow: true } } : {}),
   };
 }
 
@@ -67,8 +97,17 @@ export async function InstitutionProfile({ slug, kind }: { slug: string; kind: I
     ).values(),
   ];
 
+  const main = i.branches.find((b) => b.isMain) ?? i.branches[0];
+  const mainAddr = main?.address;
+  const directions = mainAddr
+    ? directionsHref([name, mainAddr.line1, mainAddr.locality?.name, mainAddr.city.name])
+    : null;
+  const tel = main?.phone ? `tel:${main.phone.replace(/\s+/g, '')}` : null;
+
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-7xl px-4 pb-28 pt-8 sm:px-6 lg:pb-8">
+      <JsonLd data={institutionJsonLd(i)} />
+      <TrackEvent event="institution_profile_viewed" params={{ type: i.type }} />
       <Breadcrumbs items={[listPath, { label: name }]} />
       <Card className="mt-6 overflow-hidden">
         <div
@@ -102,6 +141,24 @@ export async function InstitutionProfile({ slug, kind }: { slug: string; kind: I
               {[...new Set(i.branches.map((b) => b.address?.city.name).filter(Boolean))].join(', ')}
             </p>
           </div>
+          {(directions || tel) && (
+            <div className="hidden gap-2 sm:mt-6 sm:flex">
+              {tel && (
+                <Button variant="outline" asChild>
+                  <a href={tel}>
+                    <Phone className="h-4 w-4" /> Call
+                  </a>
+                </Button>
+              )}
+              {directions && (
+                <Button asChild>
+                  <a href={directions} target="_blank" rel="noopener noreferrer">
+                    <Navigation className="h-4 w-4" /> Directions
+                  </a>
+                </Button>
+              )}
+            </div>
+          )}
         </div>
       </Card>
 
@@ -247,6 +304,27 @@ export async function InstitutionProfile({ slug, kind }: { slug: string; kind: I
           </p>
         </aside>
       </div>
+
+      {(directions || tel) && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 p-3 shadow-[0_-8px_24px_-12px_rgb(0_0_0/0.15)] backdrop-blur sm:hidden">
+          <div className="mx-auto flex max-w-xl gap-2">
+            {tel && (
+              <Button variant="outline" className="h-12 flex-1" asChild>
+                <a href={tel}>
+                  <Phone className="h-4 w-4" /> Call
+                </a>
+              </Button>
+            )}
+            {directions && (
+              <Button className="h-12 flex-1" asChild>
+                <a href={directions} target="_blank" rel="noopener noreferrer">
+                  <Navigation className="h-4 w-4" /> Directions
+                </a>
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

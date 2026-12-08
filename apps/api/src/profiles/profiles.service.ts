@@ -8,6 +8,7 @@ import {
 import { Prisma, type ProfileChangeRequest, type ReviewStatus } from '@doctordm/database';
 import type {
   ConsultationHoursInput,
+  OnlineConsultationInput,
   ProfessionalDetailsInput,
   ProfileChangeDecisionInput,
   ProfileChangeRequestInput,
@@ -105,6 +106,8 @@ export class ProfilesService {
         fullName: p.fullName,
         professionalTitle: p.professionalTitle,
         about: p.about,
+        onlineConsultModes: p.onlineConsultModes,
+        onlineConsultUrl: p.onlineConsultUrl,
         category: p.category.name,
         verificationLabel: p.verificationLabel,
         isClaimed: p.isClaimed,
@@ -257,6 +260,43 @@ export class ProfilesService {
         tx,
       );
       return { consultationHours: value };
+    });
+  }
+
+  /** Online consultation is a factual, unverified field: applied directly and logged. */
+  async updateOnlineConsultation(
+    auth: AuthContext,
+    professionalId: string,
+    input: OnlineConsultationInput,
+    client: Client,
+  ) {
+    await this.requireAccess(auth, professionalId);
+    return this.prisma.db.$transaction(async (tx) => {
+      const before = await tx.professional.findUniqueOrThrow({ where: { id: professionalId } });
+      const old = { modes: before.onlineConsultModes, bookingUrl: before.onlineConsultUrl };
+      await tx.professional.update({
+        where: { id: professionalId },
+        data: { onlineConsultModes: input.modes, onlineConsultUrl: input.bookingUrl },
+      });
+      await this.recordDirectChange(tx, auth, {
+        professionalId,
+        fieldPath: 'onlineConsultation',
+        oldValue: old,
+        newValue: input,
+      });
+      await this.audit.log(
+        {
+          actorId: auth.userId,
+          action: 'professional.online_consultation_updated',
+          entityType: 'professional',
+          entityId: professionalId,
+          before: old,
+          after: input,
+          ...client,
+        },
+        tx,
+      );
+      return input;
     });
   }
 

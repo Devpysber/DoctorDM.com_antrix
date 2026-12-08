@@ -1,0 +1,7 @@
+{
+  "name": "argon2",
+  "version": "0.45.2-staging-wasm",
+  "private": true,
+  "description": "Staging-only stand-in for the argon2 native addon, backed by hash-wasm. Same PHC hash format.",
+  "main": "index.js"
+}

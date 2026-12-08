@@ -10,7 +10,7 @@ export const CLAIM_STATUS_TEXT: Record<string, { label: string; tone: string; he
   AWAITING_DOCUMENTS: {
     label: 'Upload documents',
     tone: 'bg-amber-50 text-amber-800',
-    help: 'Upload your registration certificate and a photo ID, then submit.',
+    help: 'Upload the documents listed, then submit.',
   },
   UNDER_REVIEW: {
     label: 'Under review',

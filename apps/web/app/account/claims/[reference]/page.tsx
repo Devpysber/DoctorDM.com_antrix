@@ -11,12 +11,15 @@ import { FormError, Select } from '@/components/form';
 import { StatusPill } from '@/components/status-pill';
 import { CLAIM_STATUS_TEXT, DOCUMENT_TYPE_TEXT } from '@/lib/claim-status';
 import { api, ApiError } from '@/lib/client-api';
+import { track } from '@/lib/analytics';
 import { formatDateString, institutionHref, splitSampleName } from '@/lib/format';
 
 type Claim = {
   reference: string;
   status: string;
   type: 'PROFESSIONAL' | 'INSTITUTION';
+  /** True for a new-listing application (doctor was not listed before). */
+  createsListing?: boolean;
   professional: { fullName: string; slug: string } | null;
   institution: { name: string; slug: string; type: string } | null;
   requiredDocuments: string[];
@@ -81,15 +84,23 @@ export default function ClaimStatusPage() {
           ← My account
         </Link>
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-bold sm:text-3xl">Claim {claim.reference}</h1>
+          <h1 className="text-2xl font-bold sm:text-3xl">
+            {claim.createsListing ? 'Listing application' : 'Claim'} {claim.reference}
+          </h1>
           <StatusPill status={claim.status} />
         </div>
         <p className="mt-1 text-muted-foreground">
           {isInstitution ? 'Listing' : 'Profile'}:{' '}
-          {publicHref && (
-            <Link href={publicHref} className="font-medium text-primary hover:underline">
-              {name}
-            </Link>
+          {claim.professional && claim.createsListing && claim.status !== 'APPROVED' ? (
+            <span className="font-medium text-secondary">
+              {name} <span className="text-muted-foreground">(goes live once approved)</span>
+            </span>
+          ) : (
+            publicHref && (
+              <Link href={publicHref} className="font-medium text-primary hover:underline">
+                {name}
+              </Link>
+            )
           )}
         </p>
       </div>
@@ -233,8 +244,8 @@ function DocumentsStep({ claim, onChange }: { claim: Claim; onChange: () => Prom
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const uploaded = new Set(claim.documents.map((d) => d.documentType));
-  const REQUIRED = claim.requiredDocuments;
-  const missing = REQUIRED.filter((t) => !uploaded.has(t));
+  const required = claim.requiredDocuments;
+  const missing = required.filter((t) => !uploaded.has(t));
   const hidden =
     claim.type === 'INSTITUTION'
       ? ['REGISTRATION_CERTIFICATE', 'DEGREE_CERTIFICATE']
@@ -264,6 +275,7 @@ function DocumentsStep({ claim, onChange }: { claim: Claim; onChange: () => Prom
     setError(null);
     try {
       await api(`/claims/${claim.reference}/submit`, { method: 'POST' });
+      track('claim_submitted', { claim_type: 'professional' });
       await onChange();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not submit.');
@@ -288,7 +300,7 @@ function DocumentsStep({ claim, onChange }: { claim: Claim; onChange: () => Prom
       </p>
       <FormError message={error} />
       <ul className="mt-4 space-y-2">
-        {REQUIRED.map((t) => (
+        {required.map((t) => (
           <li key={t} className="flex items-center gap-2 text-sm">
             {uploaded.has(t) ? (
               <CheckCircle2 className="h-4 w-4 text-success" />

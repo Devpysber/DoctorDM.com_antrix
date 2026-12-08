@@ -116,13 +116,25 @@ export default async function ClaimProfilePage({
                 <Card className="p-6 text-sm text-muted-foreground">
                   No profile matches. Check the spelling, or{' '}
                   <Link
-                    href="/contact/?topic=missing-profile"
+                    href="/claim-profile/new/"
                     className="font-semibold text-primary hover:underline"
                   >
-                    tell us your profile is missing
+                    apply for a new listing
+                  </Link>{' '}
+                  if you are not on DoctorDM yet.
+                </Card>
+              )}
+              {results.total > 0 && (
+                <p className="mt-4 text-sm text-muted-foreground">
+                  Not in this list?{' '}
+                  <Link
+                    href="/claim-profile/new/"
+                    className="font-semibold text-primary hover:underline"
+                  >
+                    Apply for a new listing
                   </Link>
                   .
-                </Card>
+                </p>
               )}
             </div>
           )}
@@ -225,6 +237,16 @@ export default async function ClaimProfilePage({
             </ul>
             <p className="mt-5 border-t border-border pt-4 text-xs text-muted-foreground">
               Every claim gets a reference such as DDM-CLM-2026-000123. Claiming is free.
+            </p>
+            <p className="mt-3 text-xs text-muted-foreground">
+              Not on DoctorDM yet?{' '}
+              <Link
+                href="/claim-profile/new/"
+                className="font-semibold text-primary hover:underline"
+              >
+                Apply for a new listing
+              </Link>
+              .
             </p>
           </Card>
         </aside>

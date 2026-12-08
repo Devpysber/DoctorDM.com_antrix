@@ -18,6 +18,11 @@ const envSchema = z.object({
     .default(24 * 7),
   /** Directory for private claim documents in development. Production uses private object storage. */
   PRIVATE_STORAGE_DIR: z.string().default('./storage/private'),
+  /**
+   * Public origin of the website (e.g. https://www.doctordm.com). Used to build absolute URLs
+   * for IndexNow. Leave unset in development so nothing is ever submitted to search engines.
+   */
+  SITE_URL: z.url().optional(),
   SWAGGER_ENABLED: z
     .enum(['true', 'false'])
     .default('true')

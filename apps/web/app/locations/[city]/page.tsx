@@ -5,19 +5,29 @@ import { InstitutionCard } from '@/components/institution-card';
 import { PageHeader } from '@/components/page-header';
 import { ProfessionalResults } from '@/components/professional-results';
 import { listCities, listSpecialties, searchInstitutions } from '@/lib/directory';
+import { landingRobots } from '@/lib/landing';
+import { openGraph } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
 type Props = { params: Promise<{ city: string }>; searchParams: Promise<{ page?: string }> };
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { city } = await params;
   const c = (await listCities()).find((x) => x.slug === city);
-  return c
-    ? {
-        title: `Doctors, clinics and hospitals in ${c.name}`,
-        alternates: { canonical: `/locations/${city}/` },
-      }
-    : { title: 'Not found' };
+  if (!c) return { title: 'Not found' };
+  const description = `Find doctors, clinics and hospitals in ${c.name}, ${c.state}: ${c.professionals} professionals and ${c.institutions} clinics and hospitals listed, with qualifications, addresses and verification status.`;
+  const path = `/locations/${city}/`;
+  return {
+    title: `Doctors, clinics and hospitals in ${c.name}`,
+    description,
+    alternates: { canonical: path },
+    openGraph: openGraph({
+      path,
+      title: `Doctors, clinics and hospitals in ${c.name} | DoctorDM`,
+      description,
+    }),
+    robots: landingRobots(c.professionals + c.institutions, Number((await searchParams).page) || 1),
+  };
 }
 
 export default async function CityPage({ params, searchParams }: Props) {
@@ -37,6 +47,15 @@ export default async function CityPage({ params, searchParams }: Props) {
         breadcrumbs={[{ href: '/locations/', label: 'Locations' }, { label: c.name }]}
       >
         <div className="flex flex-wrap gap-2">
+          {(['hospitals', 'clinics'] as const).map((k) => (
+            <Link
+              key={k}
+              href={`/locations/${c.slug}/${k}/`}
+              className="rounded-full border border-primary/30 bg-primary-soft px-3 py-1 text-sm font-medium text-primary hover:border-primary"
+            >
+              {k === 'hospitals' ? 'Hospitals' : 'Clinics'} in {c.name}
+            </Link>
+          ))}
           {specialties
             .filter((s) => s.count > 0)
             .slice(0, 10)

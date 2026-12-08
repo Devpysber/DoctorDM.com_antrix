@@ -7,7 +7,7 @@ import { db } from './db';
  * There is no field, parameter or join here that could boost a listing for payment.
  */
 
-const PUBLIC = { recordStatus: 'ACTIVE', visibility: 'PUBLIC', deletedAt: null } as const;
+export const PUBLIC = { recordStatus: 'ACTIVE', visibility: 'PUBLIC', deletedAt: null } as const;
 export const PAGE_SIZE = 12;
 
 // ── Reference data ────────────────────────────────────────────────────────────────
@@ -72,7 +72,7 @@ const professionalCardInclude = {
   specialties: { include: { specialty: true }, orderBy: { isPrimary: 'desc' } },
   qualifications: { include: { qualification: true }, orderBy: { completionYear: 'asc' } },
   affiliations: {
-    where: { status: { in: ['CONFIRMED', 'PROPOSED_BY_PROFESSIONAL'] } },
+    where: { status: { in: ['CONFIRMED', 'PROPOSED_BY_PROFESSIONAL', 'FROM_SOURCE'] } },
     orderBy: { isPrimary: 'desc' },
     include: {
       institution: { select: { name: true, slug: true, type: true } },
@@ -165,7 +165,7 @@ export async function getProfessional(slug: string) {
         },
       },
       affiliations: {
-        where: { status: { in: ['CONFIRMED', 'PROPOSED_BY_PROFESSIONAL'] } },
+        where: { status: { in: ['CONFIRMED', 'PROPOSED_BY_PROFESSIONAL', 'FROM_SOURCE'] } },
         orderBy: { isPrimary: 'desc' },
         include: {
           institution: { select: { name: true, slug: true, type: true } },
@@ -324,4 +324,37 @@ export async function getInstitutionForClaim(slug: string) {
       },
     },
   });
+}
+
+/** Reference data for the new-listing form: categories, their councils and specialties. */
+export async function listNewListingOptions() {
+  const [categories, links, specialties] = await Promise.all([
+    db.professionalCategory.findMany({
+      orderBy: { sortOrder: 'asc' },
+      select: { id: true, name: true },
+    }),
+    db.registrationAuthorityCategory.findMany({
+      include: { authority: { include: { state: true } } },
+    }),
+    db.specialty.findMany({
+      orderBy: { name: 'asc' },
+      select: { id: true, name: true, categoryId: true },
+    }),
+  ]);
+  return {
+    categories: categories.map((c) => ({
+      ...c,
+      authorities: links
+        .filter((l) => l.categoryId === c.id)
+        .map((l) => ({
+          id: l.authority.id,
+          name: l.authority.name,
+          state: l.authority.state?.name ?? null,
+        }))
+        .sort((a, b) =>
+          a.state === null ? -1 : b.state === null ? 1 : a.name.localeCompare(b.name),
+        ),
+    })),
+    specialties,
+  };
 }

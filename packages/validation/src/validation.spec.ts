@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeIndianMobile, normalizeRegistrationNumber, slugify } from './normalize';
-import { directorySearchSchema, professionalClaimSchema } from './schemas';
+import {
+  directorySearchSchema,
+  onlineConsultationSchema,
+  professionalClaimSchema,
+} from './schemas';
 
 describe('normalisers', () => {
   it('normalises registration numbers for matching', () => {
@@ -40,5 +44,36 @@ describe('schemas', () => {
   it('only offers neutral search orderings', () => {
     expect(directorySearchSchema.safeParse({ sort: 'sponsored' }).success).toBe(false);
     expect(directorySearchSchema.parse({}).sort).toBe('relevance');
+  });
+});
+
+describe('onlineConsultationSchema', () => {
+  it('accepts https booking links and de-duplicates modes', () => {
+    expect(
+      onlineConsultationSchema.parse({
+        modes: ['VIDEO', 'CHAT', 'VIDEO'],
+        bookingUrl: ' https://book.example.in/dr-a?x=1 ',
+      }),
+    ).toEqual({ modes: ['VIDEO', 'CHAT'], bookingUrl: 'https://book.example.in/dr-a?x=1' });
+  });
+
+  it('rejects unsafe or non-https links', () => {
+    for (const bookingUrl of [
+      'http://book.example.in',
+      'javascript:alert(1)',
+      'https://user:pass@book.example.in',
+      'https://localhost/x',
+      'https://book.example.in/a b',
+    ]) {
+      expect(onlineConsultationSchema.safeParse({ modes: ['VIDEO'], bookingUrl }).success).toBe(
+        false,
+      );
+    }
+  });
+
+  it('drops the link when no mode is offered', () => {
+    expect(
+      onlineConsultationSchema.parse({ modes: [], bookingUrl: 'https://book.example.in' }),
+    ).toEqual({ modes: [], bookingUrl: null });
   });
 });

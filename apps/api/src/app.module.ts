@@ -9,8 +9,10 @@ import { ClaimsModule } from './claims/claims.module';
 import { InstitutionsModule } from './institutions/institutions.module';
 import { ProfilesModule } from './profiles/profiles.module';
 import { HealthModule } from './health/health.module';
+import { ImportsModule } from './imports/imports.module';
 import { MailModule } from './mail/mail.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { SeoModule } from './seo/seo.module';
 
 @Module({
   imports: [
@@ -27,6 +29,8 @@ import { PrismaModule } from './prisma/prisma.module';
     AuthModule,
     ClaimsModule,
     ProfilesModule,
+    SeoModule,
+    ImportsModule,
     InstitutionsModule,
   ],
   providers: [
