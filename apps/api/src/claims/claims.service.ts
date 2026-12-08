@@ -8,12 +8,16 @@ import {
 import { Prisma, type ClaimDocumentType, type ClaimStatus } from '@doctordm/database';
 import {
   canTransitionClaim,
+  deriveInstitutionLabel,
   deriveProfessionalLabel,
   formatClaimReference,
 } from '@doctordm/shared';
 import {
   CLAIM_DOCUMENT_MAX_BYTES,
   type ClaimDecisionInput,
+  INSTITUTION_CLAIM_SCOPES,
+  PROFESSIONAL_CLAIM_SCOPES,
+  type StartInstitutionClaimInput,
   type StartProfessionalClaimInput,
   normalizeRegistrationNumber,
 } from '@doctordm/validation';
@@ -30,7 +34,11 @@ type Tx = Prisma.TransactionClient;
 /** Statuses in which the claimant may still add documents. */
 const DOCUMENT_STATUSES: ClaimStatus[] = ['AWAITING_DOCUMENTS', 'ADDITIONAL_INFORMATION_REQUIRED'];
 const MAX_DOCUMENTS = 8;
-const REQUIRED_DOCUMENTS: ClaimDocumentType[] = ['REGISTRATION_CERTIFICATE', 'GOVERNMENT_ID'];
+/** Documents each claim type needs before review (PRD 7.8 and 8.4). */
+export const REQUIRED_DOCUMENTS: Record<'PROFESSIONAL' | 'INSTITUTION', ClaimDocumentType[]> = {
+  PROFESSIONAL: ['REGISTRATION_CERTIFICATE', 'GOVERNMENT_ID'],
+  INSTITUTION: ['AUTHORISATION_LETTER', 'INSTITUTION_REGISTRATION', 'GOVERNMENT_ID'],
+};
 /** Registration checks are repeated yearly (PRD 6.4 "Verification Expired"). */
 const REVERIFY_AFTER_MS = 365 * 24 * 3_600_000;
 
@@ -140,6 +148,77 @@ export class ClaimsService {
     }
   }
 
+  /** A clinic or hospital claim by an authorised representative (PRD 8.4). */
+  async startInstitutionClaim(auth: AuthContext, input: StartInstitutionClaimInput) {
+    if (!auth.emailVerified)
+      throw new ForbiddenException('Verify your account email before claiming a listing.');
+    const db = this.prisma.db;
+    const institution = await db.institution.findFirst({
+      where: { id: input.institutionId, recordStatus: 'ACTIVE', deletedAt: null },
+    });
+    if (!institution) throw new NotFoundException('Listing not found.');
+    if (institution.isClaimed) {
+      throw new ConflictException(
+        'This listing has already been claimed. Contact support if you believe this is wrong.',
+      );
+    }
+    try {
+      const claim = await db.$transaction(async (tx) => {
+        const [row] = await tx.$queryRaw<
+          { seq: bigint }[]
+        >`SELECT nextval('claim_reference_seq') AS seq`;
+        const now = new Date();
+        const created = await tx.claim.create({
+          data: {
+            reference: formatClaimReference(now.getUTCFullYear(), Number(row!.seq)),
+            type: 'INSTITUTION',
+            institutionId: institution.id,
+            claimantUserId: auth.userId,
+            status: 'DRAFT',
+            submittedFullName: input.fullName,
+            designation: input.designation,
+            submittedEmail: input.officialEmail,
+            submittedMobile: input.mobile,
+            submittedRegistrationDetails: input.registrationDetails,
+            declarationAcceptedAt: now,
+            privacyNoticeAcceptedAt: now,
+          },
+        });
+        await this.transition(
+          tx,
+          created.id,
+          'SUBMITTED',
+          auth.userId,
+          'Claim submitted by representative',
+        );
+        await this.transition(
+          tx,
+          created.id,
+          'PENDING_CONTACT_VERIFICATION',
+          null,
+          'Contact code sent',
+        );
+        await this.audit.log(
+          {
+            actorId: auth.userId,
+            action: 'claim.created',
+            entityType: 'claim',
+            entityId: created.id,
+            after: { type: 'INSTITUTION', institutionId: institution.id },
+          },
+          tx,
+        );
+        return created;
+      });
+      await this.sendContactCode(auth.userId, claim.id, claim.submittedEmail, claim.reference);
+      return this.getForClaimant(auth, claim.reference);
+    } catch (e) {
+      if (isUniqueViolation(e))
+        throw new ConflictException('You already have an open claim for this listing.');
+      throw e;
+    }
+  }
+
   async resendContactCode(auth: AuthContext, reference: string) {
     const claim = await this.ownClaim(auth, reference);
     if (claim.status !== 'PENDING_CONTACT_VERIFICATION')
@@ -232,7 +311,7 @@ export class ClaimsService {
         })
       ).map((d) => d.documentType),
     );
-    const missing = REQUIRED_DOCUMENTS.filter((t) => !types.has(t));
+    const missing = REQUIRED_DOCUMENTS[claim.type].filter((t) => !types.has(t));
     if (missing.length)
       throw new BadRequestException(`Upload these documents first: ${missing.join(', ')}.`);
     await this.prisma.db.$transaction(async (tx) => {
@@ -244,7 +323,7 @@ export class ClaimsService {
         auth.userId,
         'Documents submitted for review',
       );
-      await this.refreshProfessionalLabel(tx, claim.professionalId);
+      await this.refreshLabels(tx, claim);
     });
     await this.mail.send({
       to: claim.submittedEmail,
@@ -258,7 +337,7 @@ export class ClaimsService {
     const claim = await this.ownClaim(auth, reference);
     await this.prisma.db.$transaction(async (tx) => {
       await this.transition(tx, claim.id, 'WITHDRAWN', auth.userId, 'Withdrawn by claimant');
-      await this.refreshProfessionalLabel(tx, claim.professionalId);
+      await this.refreshLabels(tx, claim);
     });
     return this.getForClaimant(auth, reference);
   }
@@ -267,13 +346,18 @@ export class ClaimsService {
     const claims = await this.prisma.db.claim.findMany({
       where: { claimantUserId: auth.userId },
       orderBy: { createdAt: 'desc' },
-      include: { professional: { select: { fullName: true, slug: true } } },
+      include: {
+        professional: { select: { fullName: true, slug: true } },
+        institution: { select: { name: true, slug: true, type: true } },
+      },
     });
     return claims.map((c) => ({
       reference: c.reference,
+      type: c.type,
       status: c.status,
       createdAt: c.createdAt,
       professional: c.professional,
+      institution: c.institution,
     }));
   }
 
@@ -282,6 +366,7 @@ export class ClaimsService {
       where: { reference, claimantUserId: auth.userId },
       include: {
         professional: { select: { fullName: true, slug: true } },
+        institution: { select: { name: true, slug: true, type: true } },
         registrationAuthority: { select: { name: true } },
         documents: { where: { deletedAt: null }, orderBy: { createdAt: 'asc' } },
         events: { orderBy: { createdAt: 'asc' } },
@@ -290,9 +375,14 @@ export class ClaimsService {
     if (!claim) throw new NotFoundException('Claim not found.');
     return {
       reference: claim.reference,
+      type: claim.type,
       status: claim.status,
       professional: claim.professional,
+      institution: claim.institution,
+      requiredDocuments: REQUIRED_DOCUMENTS[claim.type],
       submittedFullName: claim.submittedFullName,
+      designation: claim.designation,
+      submittedRegistrationDetails: claim.submittedRegistrationDetails,
       submittedEmail: claim.submittedEmail,
       registrationAuthority: claim.registrationAuthority?.name ?? null,
       submittedRegistrationNumber: claim.submittedRegistrationNumber,
@@ -324,15 +414,18 @@ export class ClaimsService {
         professional: {
           select: { fullName: true, slug: true, category: { select: { name: true } } },
         },
+        institution: { select: { name: true, slug: true, type: true } },
         registrationAuthority: { select: { shortName: true } },
         _count: { select: { documents: true } },
       },
     });
     return claims.map((c) => ({
       reference: c.reference,
+      type: c.type,
       status: c.status,
       submittedFullName: c.submittedFullName,
       professional: c.professional,
+      institution: c.institution,
       registrationAuthority: c.registrationAuthority?.shortName ?? null,
       submittedRegistrationNumber: c.submittedRegistrationNumber,
       documentCount: c._count.documents,
@@ -349,6 +442,16 @@ export class ClaimsService {
             category: true,
             registrations: { include: { authority: true } },
             qualifications: { include: { qualification: true } },
+          },
+        },
+        institution: {
+          include: {
+            identifiers: true,
+            branches: {
+              where: { deletedAt: null },
+              orderBy: { isMain: 'desc' },
+              include: { address: { include: { city: true, state: true } } },
+            },
           },
         },
         claimant: {
@@ -403,6 +506,15 @@ export class ClaimsService {
     if (!canTransitionClaim(claim.status, to)) {
       throw new BadRequestException(`A claim that is ${claim.status} cannot be moved to ${to}.`);
     }
+    if (input.verification) {
+      const allowed: readonly string[] =
+        claim.type === 'INSTITUTION' ? INSTITUTION_CLAIM_SCOPES : PROFESSIONAL_CLAIM_SCOPES;
+      const wrong = input.verification.scope.filter((s) => !allowed.includes(s));
+      if (wrong.length)
+        throw new BadRequestException(
+          `These checks do not apply to this claim: ${wrong.join(', ')}.`,
+        );
+    }
 
     await db.$transaction(async (tx) => {
       await tx.claim.update({
@@ -410,7 +522,10 @@ export class ClaimsService {
         data: { decidedAt: new Date(), decidedById: auth.userId, decisionReason: input.reason },
       });
       await this.transition(tx, claim.id, to, auth.userId, input.reason);
-      if (to === 'APPROVED') await this.approve(tx, auth, claim, input);
+      if (to === 'APPROVED') {
+        if (claim.type === 'INSTITUTION') await this.approveInstitution(tx, auth, claim, input);
+        else await this.approve(tx, auth, claim, input);
+      }
       if (to === 'SUSPENDED' && claim.professionalId) {
         await tx.professionalAccountUser.updateMany({
           where: { grantedByClaimId: claim.id, revokedAt: null },
@@ -421,7 +536,18 @@ export class ClaimsService {
           data: { isClaimed: false },
         });
       }
-      await this.refreshProfessionalLabel(tx, claim.professionalId);
+      if (to === 'SUSPENDED' && claim.institutionId) {
+        // Suspending the claim removes every access it led to, including users the owner added.
+        await tx.institutionAccountUser.updateMany({
+          where: { institutionId: claim.institutionId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+        await tx.institution.update({
+          where: { id: claim.institutionId },
+          data: { isClaimed: false },
+        });
+      }
+      await this.refreshLabels(tx, claim);
       await this.audit.log(
         {
           actorId: auth.userId,
@@ -436,7 +562,10 @@ export class ClaimsService {
     });
 
     const message: Record<string, string> = {
-      APPROVED: `Your claim ${claim.reference} has been approved. You can now manage your DoctorDM profile.`,
+      APPROVED:
+        claim.type === 'INSTITUTION'
+          ? `Your claim ${claim.reference} has been approved. You can now manage your listing from the clinic dashboard.`
+          : `Your claim ${claim.reference} has been approved. You can now manage your DoctorDM profile.`,
       REJECTED: `Your claim ${claim.reference} was not approved. Reason: ${input.reason}`,
       ADDITIONAL_INFORMATION_REQUIRED: `We need more information for claim ${claim.reference}: ${input.reason}`,
       SUSPENDED: `Access granted by claim ${claim.reference} has been suspended. Reason: ${input.reason}`,
@@ -530,6 +659,103 @@ export class ClaimsService {
     await tx.professional.update({
       where: { id: claim.professionalId },
       data: { isClaimed: true, lastVerifiedAt: now, lastConfirmedAt: now },
+    });
+  }
+
+  /**
+   * Institution approval (PRD 8.4). The reviewer records which register or document confirmed the
+   * establishment; the representative becomes the listing's owner. Institution access never
+   * grants rights over any professional's credentials (PRD 8.5).
+   */
+  private async approveInstitution(
+    tx: Tx,
+    auth: AuthContext,
+    claim: Prisma.ClaimGetPayload<object>,
+    input: ClaimDecisionInput,
+  ) {
+    if (!claim.institutionId) throw new BadRequestException('This claim has no listing.');
+    const source = await tx.verificationSource.findUnique({
+      where: { code: input.verification!.sourceCode },
+    });
+    if (!source) throw new BadRequestException('Unknown verification source.');
+    const now = new Date();
+    const record = await tx.verificationRecord.create({
+      data: {
+        institutionId: claim.institutionId,
+        claimId: claim.id,
+        sourceId: source.id,
+        sourceReference: input.verification!.sourceReference,
+        scope: input.verification!.scope,
+        result: 'CONFIRMED',
+        reviewerId: auth.userId,
+        checkedAt: now,
+        expiresAt: new Date(now.getTime() + REVERIFY_AFTER_MS),
+        notes: input.reason,
+      },
+    });
+    await tx.verificationEvent.create({
+      data: {
+        verificationRecordId: record.id,
+        toStatus: 'CONFIRMED',
+        actorId: auth.userId,
+        reason: input.reason,
+      },
+    });
+    // A re-approval after suspension reuses the claimant's row instead of adding a second one.
+    await tx.institutionAccountUser.upsert({
+      where: {
+        userId_institutionId: { userId: claim.claimantUserId, institutionId: claim.institutionId },
+      },
+      create: {
+        userId: claim.claimantUserId,
+        institutionId: claim.institutionId,
+        role: 'OWNER',
+        grantedByClaimId: claim.id,
+      },
+      update: { role: 'OWNER', revokedAt: null, grantedByClaimId: claim.id },
+    });
+    await tx.institution.update({
+      where: { id: claim.institutionId },
+      data: { isClaimed: true, lastVerifiedAt: now },
+    });
+  }
+
+  private async refreshLabels(
+    tx: Tx,
+    claim: { professionalId: string | null; institutionId: string | null },
+  ) {
+    await this.refreshProfessionalLabel(tx, claim.professionalId);
+    await this.refreshInstitutionLabel(tx, claim.institutionId);
+  }
+
+  /** Same derivation as professionals: what was checked, by whom, and whether it is still current. */
+  private async refreshInstitutionLabel(tx: Tx, institutionId: string | null) {
+    if (!institutionId) return;
+    const [institution, checks, underReview] = await Promise.all([
+      tx.institution.findUniqueOrThrow({ where: { id: institutionId } }),
+      tx.verificationRecord.findMany({
+        where: { OR: [{ institutionId }, { branch: { institutionId } }] },
+      }),
+      tx.claim.count({
+        where: {
+          institutionId,
+          status: { in: ['UNDER_REVIEW', 'ADDITIONAL_INFORMATION_REQUIRED'] },
+        },
+      }),
+    ]);
+    const label = deriveInstitutionLabel({
+      claimed: institution.isClaimed,
+      claimUnderReview: underReview > 0,
+      checks: checks.map((c) => ({
+        result: c.result,
+        expiresAt: c.expiresAt,
+        scope: c.scope,
+        institutionLevel: c.institutionId !== null,
+      })),
+    });
+    await tx.institution.update({
+      where: { id: institutionId },
+      data: { verificationLabel: label },
     });
   }
 

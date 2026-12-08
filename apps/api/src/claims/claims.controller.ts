@@ -19,6 +19,7 @@ import {
   CLAIM_DOCUMENT_MAX_BYTES,
   claimDecisionSchema,
   oneTimeCodeSchema,
+  startInstitutionClaimSchema,
   startProfessionalClaimSchema,
 } from '@doctordm/validation';
 import type { Response } from 'express';
@@ -29,6 +30,7 @@ import { CurrentAuth, RequirePermissions, SessionGuard } from '../auth/guards';
 import { ClaimsService } from './claims.service';
 
 class StartClaimDto extends createZodDto(startProfessionalClaimSchema) {}
+class StartInstitutionClaimDto extends createZodDto(startInstitutionClaimSchema) {}
 class CodeDto extends createZodDto(oneTimeCodeSchema) {}
 class DecisionDto extends createZodDto(claimDecisionSchema) {}
 class DocumentTypeDto extends createZodDto(
@@ -79,6 +81,13 @@ export class ClaimsController {
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   start(@CurrentAuth() a: AuthContext, @Body() body: StartClaimDto) {
     return this.claims.startProfessionalClaim(a, body);
+  }
+
+  /** A clinic or hospital claim by an authorised representative (PRD 8.4). */
+  @Post('institution')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  startInstitution(@CurrentAuth() a: AuthContext, @Body() body: StartInstitutionClaimDto) {
+    return this.claims.startInstitutionClaim(a, body);
   }
 
   @Get(REF)

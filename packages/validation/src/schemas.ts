@@ -102,6 +102,19 @@ export const startProfessionalClaimSchema = professionalClaimSchema.omit({
 });
 export type StartProfessionalClaimInput = z.infer<typeof startProfessionalClaimSchema>;
 
+/** What an authorised representative sends to start a clinic or hospital claim (PRD 8.4). */
+export const startInstitutionClaimSchema = institutionClaimSchema.omit({ type: true });
+export type StartInstitutionClaimInput = z.infer<typeof startInstitutionClaimSchema>;
+
+/** What a reviewer may record as checked, per claim type. */
+export const PROFESSIONAL_CLAIM_SCOPES = ['registration_number', 'name', 'authority'] as const;
+export const INSTITUTION_CLAIM_SCOPES = [
+  'establishment_registration',
+  'institution_name',
+  'address',
+  'representative_authority',
+] as const;
+
 export const ClaimDecisionAction = {
   APPROVE: 'APPROVE',
   REJECT: 'REJECT',
@@ -119,7 +132,7 @@ export const claimDecisionSchema = z
       .object({
         sourceCode: z.string().trim().min(2).max(40),
         sourceReference: z.string().trim().max(500).optional(),
-        scope: z.array(z.enum(['registration_number', 'name', 'authority'])).min(1),
+        scope: z.array(z.enum([...PROFESSIONAL_CLAIM_SCOPES, ...INSTITUTION_CLAIM_SCOPES])).min(1),
       })
       .optional(),
   })
@@ -209,3 +222,97 @@ export const profileChangeDecisionSchema = z
     path: ['note'],
   });
 export type ProfileChangeDecisionInput = z.infer<typeof profileChangeDecisionSchema>;
+
+// ── Institution dashboard (PRD 8.5 and part 12) ──────────────────────────────
+
+const HOURS_ROWS = consultationHoursSchema.shape.hours;
+
+/** Institution details that are not verified: applied at once and logged. */
+export const institutionDetailsSchema = z
+  .object({
+    about: optionalText(2000).optional(),
+    website: z
+      .union([
+        z.literal(''),
+        z
+          .url({ protocol: /^https?$/, message: 'Enter a full web address, like https://…' })
+          .max(300),
+      ])
+      .transform((v) => (v === '' ? null : v))
+      .nullable()
+      .optional(),
+  })
+  .refine((d) => d.about !== undefined || d.website !== undefined, {
+    message: 'Nothing to update',
+  });
+export type InstitutionDetailsInput = z.infer<typeof institutionDetailsSchema>;
+
+/** Landline or mobile: digits, spaces, hyphens and an optional leading +. */
+const phoneSchema = z
+  .string()
+  .trim()
+  .regex(/^\+?[0-9][0-9 -]{5,18}[0-9]$/, 'Enter a phone number with area code, like 022 2345 6789')
+  .transform((v) => v.replace(/[ -]/g, ''));
+
+/** Official contact details for one branch (PRD 8.5 "Manage official contact information"). */
+export const branchContactSchema = z.object({
+  phone: z
+    .union([z.literal(''), phoneSchema])
+    .transform((v) => v || null)
+    .nullable(),
+  email: z
+    .union([z.literal(''), emailSchema])
+    .transform((v) => v || null)
+    .nullable(),
+});
+export type BranchContactInput = z.infer<typeof branchContactSchema>;
+
+/** Opening hours for one branch: either open round the clock, or day rows like consultation hours. */
+export const operatingHoursSchema = z.object({
+  open24x7: z.boolean().default(false),
+  hours: HOURS_ROWS.default([]),
+});
+export type OperatingHoursInput = z.infer<typeof operatingHoursSchema>;
+
+/** The departments and facilities a clinic lists, chosen from reference lists. Factual only. */
+export const institutionServicesSchema = z.object({
+  departmentIds: z.array(z.uuid()).max(60),
+  facilityIds: z.array(z.uuid()).max(60),
+});
+export type InstitutionServicesInput = z.infer<typeof institutionServicesSchema>;
+
+/** Changes to an institution's identity go to staff review first. */
+export const institutionChangeRequestSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('NAME'),
+    name: z.string().trim().min(3).max(200),
+    reason: z.string().trim().min(10, 'Explain why the name should change').max(1000),
+  }),
+  z.object({
+    kind: z.literal('IDENTIFIER_ADD'),
+    scheme: z.enum(['HFR_ID', 'CLINICAL_ESTABLISHMENT_REGISTRATION', 'NABH', 'NABL', 'OTHER']),
+    value: z.string().trim().min(3).max(60),
+    issuedBy: z.string().trim().max(200).optional(),
+    reason: z.string().trim().max(1000).optional(),
+  }),
+  z.object({
+    kind: z.literal('ADDRESS'),
+    branchId: z.uuid(),
+    line1: z.string().trim().min(5).max(200),
+    line2: z.string().trim().max(200).optional(),
+    postalCode: pinCodeSchema,
+    reason: z.string().trim().max(1000).optional(),
+  }),
+]);
+export type InstitutionChangeRequestInput = z.infer<typeof institutionChangeRequestSchema>;
+
+/** A clinic says a doctor practises there. The doctor (or staff) must confirm before it is public. */
+export const institutionAffiliationProposalSchema = z.object({
+  professionalId: z.uuid(),
+  branchId: z.uuid().optional(),
+  departmentId: z.uuid().optional(),
+  role: z.string().trim().max(120).optional(),
+});
+export type InstitutionAffiliationProposalInput = z.infer<
+  typeof institutionAffiliationProposalSchema
+>;
