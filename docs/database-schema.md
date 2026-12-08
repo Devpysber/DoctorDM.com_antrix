@@ -116,6 +116,12 @@ Every imported institution also gets a `record_sources` row (data source, listin
 `google-cid:…`, collection date); `record_sources (data_source_id, source_reference)` is indexed for matching.
 See `docs/data-import.md`.
 
+## System settings
+
+`system_settings` holds JSON values by key. `seo.integrations` holds the search integrations staff set on
+`/admin/seo/` (verification codes, GA4 and Clarity IDs, IndexNow and AI-crawler switches; all public values).
+`seo.indexnow` holds the IndexNow key and the last submission's time and result. See `docs/seo.md`.
+
 ## Changing the schema
 
 1. Edit `schema.prisma`.

@@ -3,6 +3,23 @@
 All notable changes to DoctorDM 2.0 are recorded here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow milestones until the first release.
 
+## [Unreleased] — Search visibility (SEO and AI search)
+
+### Added
+
+- Admin **Search integrations** page (`/admin/seo/`, new permission `settings.manage`): Google, Bing and Yandex verification codes, GA4 Measurement ID, Microsoft Clarity project ID, IndexNow switch and AI crawler switch. Stored in `system_settings`, audited, live within a minute. API `GET`/`PUT /api/v1/admin/seo/settings` and `POST /api/v1/admin/seo/indexnow`.
+- GA4 and Clarity loaded only when configured; private pages (accounts, claims, staff) never send page views and are masked in recordings. Events: profile views, `sign_up`, `claim_started`, `claim_submitted`.
+- IndexNow submissions after imports publish records, when a claim is approved or suspended, and on demand; key served at `/indexnow-key.txt`. New `SITE_URL` setting.
+- `robots.txt` with private paths blocked and the AI crawler switch; sitemap index with chunked profile sitemaps and real `lastmod`; `llms.txt` and `llms-full.txt`.
+- schema.org structured data: Organization, WebSite, BreadcrumbList, Person, Hospital / MedicalClinic / DiagnosticLab / Dentist and FAQPage. No ratings or review markup.
+- Open Graph share images for every professional, clinic and hospital (`/og/...png`), plus descriptions and Open Graph tags on all directory pages.
+- Landing pages "Hospitals in <city>" and "Clinics in <city>"; city × specialty, city and specialty pages get data-driven intros and FAQs, and are `noindex` with fewer than 3 listings.
+- `docs/seo.md`.
+
+### Fixed
+
+- API validation errors now include each field's message (`details.issues`), so web forms show field errors again (Zod 4 hid them).
+
 ## [Unreleased] — Public website redesign (search first)
 
 ### Changed

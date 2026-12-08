@@ -23,15 +23,18 @@ The API is documented by OpenAPI generated from the code. This file states the c
 
 ## Endpoints
 
-| Method | Path                                 | Status        | Description                                            |
-| ------ | ------------------------------------ | ------------- | ------------------------------------------------------ |
-| GET    | `/api/v1/health`                     | Milestone 0 ✓ | Liveness: `{ status, service, version, time }`         |
-| GET    | `/api/v1/professionals`              | Milestone 1   | Neutral directory search                               |
-| GET    | `/api/v1/professionals/{slug}`       | Milestone 1   | Public profile with derived label and what was checked |
-| GET    | `/api/v1/institutions`, `/{slug}`    | Milestone 1   | Institution search and profile with branches           |
-| POST   | `/api/v1/claims`                     | Milestone 2   | Start a claim (returns `DDM-CLM-…` reference)          |
-| POST   | `/api/v1/claims/{id}/documents`      | Milestone 2   | Upload evidence to private storage                     |
-| POST   | `/api/v1/admin/claims/{id}/decision` | Milestone 3   | Staff decision through the state machine               |
+| Method | Path                                 | Status        | Description                                                 |
+| ------ | ------------------------------------ | ------------- | ----------------------------------------------------------- |
+| GET    | `/api/v1/health`                     | Milestone 0 ✓ | Liveness: `{ status, service, version, time }`              |
+| GET    | `/api/v1/professionals`              | Milestone 1   | Neutral directory search                                    |
+| GET    | `/api/v1/professionals/{slug}`       | Milestone 1   | Public profile with derived label and what was checked      |
+| GET    | `/api/v1/institutions`, `/{slug}`    | Milestone 1   | Institution search and profile with branches                |
+| POST   | `/api/v1/claims`                     | Milestone 2   | Start a claim (returns `DDM-CLM-…` reference)               |
+| POST   | `/api/v1/claims/{id}/documents`      | Milestone 2   | Upload evidence to private storage                          |
+| POST   | `/api/v1/admin/claims/{id}/decision` | Milestone 3   | Staff decision through the state machine                    |
+| GET    | `/api/v1/admin/seo/settings`         | SEO ✓         | Search integrations and IndexNow status (`settings.manage`) |
+| PUT    | `/api/v1/admin/seo/settings`         | SEO ✓         | Save search integrations; audited (`settings.manage`)       |
+| POST   | `/api/v1/admin/seo/indexnow`         | SEO ✓         | Submit given URLs, or all changed profiles, to IndexNow     |
 
 ### Professional dashboard (PRD part 11)
 

@@ -386,6 +386,7 @@ export const PERMISSIONS = [
   ['compliance.review', 'Review compliance and privacy requests'],
   ['audit.read', 'View audit logs'],
   ['users.manage_roles', 'Grant and revoke staff roles (never their own)'],
+  ['settings.manage', 'Manage site integrations (search consoles, analytics, IndexNow)'],
 ] as const;
 
 export const ROLES: Record<string, { name: string; permissions: readonly string[] | 'ALL' }> = {

@@ -14,11 +14,15 @@
  * (contact lists, ad leads, patient lists) is refused by its columns and never read further.
  * Refuses to run against NODE_ENV=production unless IMPORT_ALLOW_PRODUCTION=yes is set
  * (CLAUDE.md rule 8: production needs written approval from the product owner).
+ *
+ * After records are published, search engines that support IndexNow are told about the new and
+ * changed profile URLs when SITE_URL is set and IndexNow is on in admin (docs/seo.md).
  */
 import { config } from 'dotenv';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createPrismaClient } from '../src/client';
+import { pingIndexNow } from '../src/seo';
 import { publishImported, runImport, type FileReport } from './load';
 
 config({ path: path.resolve(__dirname, '../../../.env'), quiet: true });
@@ -83,6 +87,16 @@ function printSummary(reports: FileReport[]) {
   console.log(`Possible duplicates queued for staff review: ${dupes}`);
 }
 
+async function notifySearchEngines(prisma: ReturnType<typeof createPrismaClient>) {
+  const result = await pingIndexNow(prisma, { siteUrl: process.env.SITE_URL });
+  if (!result) console.log('IndexNow: skipped (SITE_URL not set or IndexNow switched off).');
+  else if (result.error) console.log(`IndexNow: could not reach the endpoint (${result.error}).`);
+  else
+    console.log(
+      `IndexNow: submitted ${result.submitted} URLs (HTTP ${result.statuses.join(', ') || '—'}).`,
+    );
+}
+
 async function main() {
   if (process.env.NODE_ENV === 'production' && process.env.IMPORT_ALLOW_PRODUCTION !== 'yes') {
     throw new Error(
@@ -95,6 +109,7 @@ async function main() {
     if (args.publishImported) {
       const n = await publishImported(prisma);
       console.log(`Published ${n} imported institutions that were hidden.`);
+      if (n > 0) await notifySearchEngines(prisma);
       if (!args.files.length) return;
     }
     const reports = await runImport(prisma, {
@@ -108,6 +123,7 @@ async function main() {
       console.log(`Report written to ${args.report}`);
     }
     if (args.dryRun) console.log('\nDry run: nothing was written to the database.');
+    else if (args.publish) await notifySearchEngines(prisma);
     else if (!args.publish)
       console.log(
         '\nNew records are HIDDEN. Publish them later with: pnpm db:import -- --publish-imported',
