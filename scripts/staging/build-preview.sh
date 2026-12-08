@@ -30,6 +30,7 @@ cd "$WORK"
 pnpm install --frozen-lockfile --config.node-linker=hoisted
 pnpm --filter @doctordm/database generate
 pnpm --filter @doctordm/shared --filter @doctordm/validation --filter @doctordm/database build
+pnpm --filter @doctordm/api build
 # Webpack rather than Turbopack: Turbopack needs the native SWC binary, which some shared
 # hosts cannot load (glibc too old); webpack falls back to the WASM SWC build.
 NEXT_OUTPUT=standalone NEXT_PUBLIC_ALLOW_INDEXING=false pnpm --filter @doctordm/web exec next build --webpack
@@ -41,6 +42,11 @@ cp -aL apps/web/.next/standalone/. "$OUT/"
 mkdir -p "$OUT/apps/web/.next"
 cp -a apps/web/.next/static "$OUT/apps/web/.next/static"
 [ -d apps/web/public ] && cp -a apps/web/public "$OUT/apps/web/public"
+
+# NestJS API with its production dependencies (served in-process by server.mjs under /api/).
+pnpm --filter @doctordm/api deploy --legacy --prod --config.node-linker=hoisted "$WORK/.api-deploy"
+cp -aL "$WORK/.api-deploy" "$OUT/api"
+rm -rf "$OUT/api/node_modules/.bin" "$OUT/api/src" "$OUT/api/test"
 
 # Runtime: PGlite and the launcher. Installed in a scratch dir and copied in,
 # because npm would prune the traced Next.js modules.

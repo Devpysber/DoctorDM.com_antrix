@@ -2,25 +2,34 @@
 /**
  * DoctorDM staging preview entry point. NOT for production.
  *
- * Shared hosting has no PostgreSQL, so this starts an in-process PGlite (WASM Postgres
- * with PostGIS and pg_trgm) from the sample-data snapshot built by seed-snapshot.mjs,
- * exposes it on a private Unix socket over the Postgres wire protocol, and then starts the
- * Next.js standalone server, which connects through DATABASE_URL as usual.
+ * Shared hosting has no PostgreSQL and runs one Node.js process per site, so this:
+ * 1. starts an in-process PGlite (WASM Postgres with PostGIS and pg_trgm) from the
+ *    sample-data snapshot built by seed-snapshot.mjs, on a private Unix socket;
+ * 2. starts the NestJS API in the same process without a port, and routes /api/* to it;
+ * 3. starts the Next.js standalone server for everything else.
  * The database lives in memory: every restart goes back to the snapshot.
+ *
+ * Optional environment (set on the host, never committed):
+ *   STAGING_STAFF_EMAIL / STAGING_STAFF_PASSWORD  create a verification staff account at start,
+ *     and protect /__staging/outbox/ (emails the app would have sent) with HTTP Basic auth.
  */
 import { PGlite } from '@electric-sql/pglite';
 import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { postgis } from '@electric-sql/pglite-postgis';
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 import fs from 'node:fs';
+import http from 'node:http';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
+import { timingSafeEqual } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const here = path.dirname(fileURLToPath(import.meta.url));
+// server.mjs is copied into the bundle next to the standalone apps/web/server.js and api/.
+const appRoot = path.dirname(fileURLToPath(import.meta.url));
+const apiRoot = path.join(appRoot, 'api');
 
-// server.mjs is copied into the bundle next to the standalone apps/web/server.js.
-const appRoot = here;
+// ── 1. Database ─────────────────────────────────────────────────────────────────────
 const snapshot = fs.readFileSync(path.join(appRoot, 'data/doctordm-sample.tar.gz'));
 const db = await PGlite.create({
   loadDataDir: new Blob([snapshot]),
@@ -35,8 +44,7 @@ const dbServer = new PGLiteSocketServer({
   maxConnections: 20,
 });
 await dbServer.start();
-const cleanup = () => fs.rmSync(socketDir, { recursive: true, force: true });
-process.on('exit', cleanup);
+process.on('exit', () => fs.rmSync(socketDir, { recursive: true, force: true }));
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit(0));
 console.log('Preview database ready (unix socket)');
 
@@ -45,5 +53,128 @@ process.env.NODE_ENV = 'production';
 process.env.NEXT_PUBLIC_ALLOW_INDEXING = 'false';
 process.env.PORT ??= '3000';
 process.env.HOSTNAME = process.env.PREVIEW_HOSTNAME ?? '0.0.0.0';
+
+// ── 2. API ──────────────────────────────────────────────────────────────────────────
+let apiHandler = null;
+let outbox = null;
+if (fs.existsSync(path.join(apiRoot, 'dist/app.module.js'))) {
+  const apiRequire = createRequire(path.join(apiRoot, 'package.json'));
+  process.env.SWAGGER_ENABLED ??= 'true';
+  process.env.PRIVATE_STORAGE_DIR ??= path.join(appRoot, 'storage/private');
+  apiRequire('reflect-metadata');
+  const { NestFactory } = apiRequire('@nestjs/core');
+  const { AppModule } = apiRequire('./dist/app.module.js');
+  const { configureApp, mountSwagger } = apiRequire('./dist/bootstrap.js');
+  const { loadEnv } = apiRequire('./dist/common/config/env.js');
+  const { MailService } = apiRequire('./dist/mail/mail.service.js');
+  const { PrismaService } = apiRequire('./dist/prisma/prisma.service.js');
+
+  const env = loadEnv();
+  const nest = await NestFactory.create(AppModule, { logger: ['error', 'warn', 'log'] });
+  configureApp(nest, env);
+  if (env.SWAGGER_ENABLED) mountSwagger(nest);
+  await nest.init();
+  apiHandler = nest.getHttpAdapter().getInstance();
+
+  // No mail provider exists yet: keep what would have been sent, for the outbox page.
+  const mail = nest.get(MailService);
+  outbox = mail.outbox;
+  const send = mail.send.bind(mail);
+  mail.send = async (m) => {
+    await send(m);
+    console.log(`[staging mail] to=${m.to} subject="${m.subject}"`);
+  };
+
+  await ensureStaffAccount(nest.get(PrismaService).db, apiRequire);
+  console.log('API ready under /api/v1 (docs at /api/docs)');
+}
+
+async function ensureStaffAccount(prisma, apiRequire) {
+  const email = process.env.STAGING_STAFF_EMAIL?.trim().toLowerCase();
+  const password = process.env.STAGING_STAFF_PASSWORD;
+  if (!email || !password) return;
+  const argon2 = apiRequire('argon2');
+  const role = await prisma.role.findUnique({ where: { code: 'VERIFICATION_EXECUTIVE' } });
+  if (!role) throw new Error('Role VERIFICATION_EXECUTIVE missing from the snapshot');
+  const user = await prisma.user.upsert({
+    where: { email },
+    update: {},
+    create: {
+      email,
+      fullName: '[SAMPLE] Staging Reviewer',
+      emailVerifiedAt: new Date(),
+      passwordHash: await argon2.hash(password, { type: argon2.argon2id }),
+    },
+  });
+  await prisma.userRole.upsert({
+    where: { userId_roleId: { userId: user.id, roleId: role.id } },
+    update: {},
+    create: { userId: user.id, roleId: role.id },
+  });
+  console.log('Staging staff account ready');
+}
+
+// ── Staging outbox: the emails the app would have sent (verification codes etc.) ─────
+function sameSecret(a, b) {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+
+function outboxHandler(req, res) {
+  const email = process.env.STAGING_STAFF_EMAIL?.trim().toLowerCase();
+  const password = process.env.STAGING_STAFF_PASSWORD;
+  if (!email || !password || !outbox) {
+    res.writeHead(404).end();
+    return;
+  }
+  const header = req.headers.authorization ?? '';
+  const given = header.startsWith('Basic ')
+    ? Buffer.from(header.slice(6), 'base64').toString()
+    : '';
+  if (!sameSecret(given, `${email}:${password}`)) {
+    res
+      .writeHead(401, { 'WWW-Authenticate': 'Basic realm="DoctorDM staging outbox"' })
+      .end('Sign in with the staging staff account.');
+    return;
+  }
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const items = [...outbox]
+    .reverse()
+    .map(
+      (m) =>
+        `<article><h2>${esc(m.subject)}</h2><p>To: ${esc(m.to)}</p><pre>${esc(m.text)}</pre></article>`,
+    )
+    .join('');
+  res
+    .writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Robots-Tag': 'noindex',
+    })
+    .end(
+      `<!doctype html><meta name="robots" content="noindex"><title>Staging outbox</title>` +
+        `<style>body{font:15px system-ui;max-width:720px;margin:2rem auto;padding:0 1rem}article{border:1px solid #ddd;border-radius:8px;padding:1rem;margin:1rem 0}pre{white-space:pre-wrap}</style>` +
+        `<h1>Staging outbox</h1><p>No email is sent from staging. These are the last ${outbox.length} messages the app would have sent, newest first. They are lost on restart.</p>` +
+        (items || '<p>Nothing yet.</p>'),
+    );
+}
+
+// ── 3. Web: route /api/* and the outbox before Next.js sees the request ────────────────
+const createServer = http.createServer;
+http.createServer = function (...args) {
+  const i = args.findIndex((a) => typeof a === 'function');
+  if (i >= 0) {
+    const next = args[i];
+    args[i] = (req, res) => {
+      const url = req.url ?? '/';
+      if (apiHandler && url.startsWith('/api/')) return apiHandler(req, res);
+      if (url.startsWith('/__staging/outbox')) return outboxHandler(req, res);
+      return next(req, res);
+    };
+  }
+  http.createServer = createServer;
+  return createServer.apply(this, args);
+};
 
 await import(pathToFileURL(path.join(appRoot, 'apps/web/server.js')).href);

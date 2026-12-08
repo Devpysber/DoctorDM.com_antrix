@@ -13,8 +13,12 @@ point this at doctordm.com or any production system.**
   wire protocol and sets `DATABASE_URL`, so the app code is unchanged.
 - The database is in memory: every restart resets it to the snapshot. Indexing is off
   (`NEXT_PUBLIC_ALLOW_INDEXING=false`) and the sample-data banner is shown.
-- The NestJS API is not part of the bundle. Pages that only read the directory work;
-  anything that needs `/api/v1` (sign-in, claim submission) does not.
+- The NestJS API runs in the same process with no port: `server.mjs` routes `/api/*` to it
+  before Next.js sees the request (Swagger at `/api/docs`).
+- No email is sent. Set `STAGING_STAFF_EMAIL` and `STAGING_STAFF_PASSWORD` on the host to
+  create a verification staff account at start-up and to open `/__staging/outbox/` (HTTP
+  Basic auth with the same values), which shows the messages the app would have sent, such
+  as verification codes. Uploaded claim documents are stored on the host's disk.
 
 ## Build and deploy
 
