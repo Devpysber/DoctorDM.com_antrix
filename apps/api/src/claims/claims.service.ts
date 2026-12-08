@@ -23,6 +23,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { CodesService } from '../auth/codes.service';
 import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { SeoService } from '../seo/seo.service';
 import { PrivateStorageService } from '../storage/private-storage.service';
 
 type Tx = Prisma.TransactionClient;
@@ -54,6 +55,7 @@ export class ClaimsService {
     private readonly mail: MailService,
     private readonly audit: AuditService,
     private readonly storage: PrivateStorageService,
+    private readonly seo: SeoService,
   ) {}
 
   // ── Claimant ──────────────────────────────────────────────────────────────────
@@ -446,6 +448,9 @@ export class ClaimsService {
       subject: `Update on claim ${claim.reference}`,
       text: message[to]!,
     });
+    // The public profile's verification label changed: let search engines recrawl it.
+    if (to === 'APPROVED' || to === 'SUSPENDED')
+      this.seo.notifyProfessionalChanged(claim.professionalId);
     return this.getForReview(reference);
   }
 

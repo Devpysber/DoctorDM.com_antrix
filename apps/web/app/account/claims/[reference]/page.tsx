@@ -11,6 +11,7 @@ import { FormError, Select } from '@/components/form';
 import { StatusPill } from '@/components/status-pill';
 import { CLAIM_STATUS_TEXT, DOCUMENT_TYPE_TEXT } from '@/lib/claim-status';
 import { api, ApiError } from '@/lib/client-api';
+import { track } from '@/lib/analytics';
 import { formatDateString, splitSampleName } from '@/lib/format';
 
 type Claim = {
@@ -225,6 +226,7 @@ function DocumentsStep({ claim, onChange }: { claim: Claim; onChange: () => Prom
     setError(null);
     try {
       await api(`/claims/${claim.reference}/submit`, { method: 'POST' });
+      track('claim_submitted', { claim_type: 'professional' });
       await onChange();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not submit.');

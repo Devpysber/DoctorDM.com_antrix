@@ -125,6 +125,12 @@ uploaded file only until the import finishes or is cancelled. `import_rows` gain
 `UPDATED_EXISTING` is new. `AffiliationStatus` gains `FROM_SOURCE`: a doctor-to-practice link taken from an
 imported row that neither side has confirmed (shown publicly as "not yet confirmed").
 
+## System settings
+
+`system_settings` holds JSON values by key. `seo.integrations` holds the search integrations staff set on
+`/admin/seo/` (verification codes, GA4 and Clarity IDs, IndexNow and AI-crawler switches; all public values).
+`seo.indexnow` holds the IndexNow key and the last submission's time and result. See `docs/seo.md`.
+
 ## Changing the schema
 
 1. Edit `schema.prisma`.

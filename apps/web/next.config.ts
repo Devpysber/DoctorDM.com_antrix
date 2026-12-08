@@ -2,8 +2,12 @@ import { config } from 'dotenv';
 import path from 'node:path';
 import type { NextConfig } from 'next';
 
+// When the native SWC binary cannot load (e.g. hosts with an old glibc), Next compiles this
+// file as an ES module, where __dirname does not exist. `next build` runs from apps/web.
+const appDir = typeof __dirname === 'undefined' ? process.cwd() : __dirname;
+
 // Share the repository-root .env (DATABASE_URL, API_BASE_URL) with the web app in development.
-config({ path: path.resolve(__dirname, '../../.env'), quiet: true });
+config({ path: path.resolve(appDir, '../../.env'), quiet: true });
 
 const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -18,6 +22,10 @@ const nextConfig: NextConfig = {
   // PRD 4.2–4.7 URLs end in a slash.
   trailingSlash: true,
   transpilePackages: ['@doctordm/ui'],
+  // NEXT_OUTPUT=standalone produces a self-contained server bundle (used by the staging preview build).
+  ...(process.env.NEXT_OUTPUT === 'standalone'
+    ? { output: 'standalone' as const, outputFileTracingRoot: path.resolve(appDir, '../..') }
+    : {}),
   serverExternalPackages: ['@doctordm/database', 'pg', '@prisma/adapter-pg'],
   // The browser talks to the API through the web origin, so the session cookie is first-party
   // and same-site, and no CORS is needed.

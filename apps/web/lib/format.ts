@@ -60,9 +60,15 @@ export function formatHours(value: unknown): string[] {
       .split('-')
       .map((d) => d.charAt(0).toUpperCase() + d.slice(1))
       .join('–');
-  return Object.entries(obj).map(
-    ([k, v]) => `${day(k)}: ${v === 'closed' ? 'Closed' : String(v).replace('-', '–')}`,
-  );
+  // jsonb does not keep key order, so sort by the first day of each entry.
+  const order = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+  const rank = (k: string) => {
+    const i = order.indexOf(k.split('-')[0] ?? '');
+    return i === -1 ? order.length : i;
+  };
+  return Object.entries(obj)
+    .sort(([a], [b]) => rank(a) - rank(b))
+    .map(([k, v]) => `${day(k)}: ${v === 'closed' ? 'Closed' : String(v).replace('-', '–')}`);
 }
 
 /** Date and time for ISO strings returned by the API (client components). */
@@ -70,4 +76,29 @@ export function formatDateString(iso: string): string {
   return new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' }).format(
     new Date(iso),
   );
+}
+
+/** A Google Maps search link for an address (opens the map app on phones). No API key needed. */
+export function directionsHref(parts: (string | null | undefined)[]): string {
+  const query = parts
+    .filter(Boolean)
+    .map((p) => splitSampleName(p as string).name)
+    .join(', ');
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}
+
+/**
+ * Years since the earliest completed qualification, shown as a plain fact ("12 years since BDS").
+ * Not presented as clinical experience, which DoctorDM does not verify.
+ */
+export function yearsSinceFirstQualification(
+  quals: { completionYear: number | null; qualification: { abbreviation: string } }[],
+  now = new Date(),
+): { years: number; abbreviation: string } | null {
+  const first = quals
+    .filter((q) => q.completionYear)
+    .sort((a, b) => (a.completionYear ?? 0) - (b.completionYear ?? 0))[0];
+  if (!first?.completionYear) return null;
+  const years = now.getFullYear() - first.completionYear;
+  return years > 0 ? { years, abbreviation: first.qualification.abbreviation } : null;
 }

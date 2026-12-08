@@ -14,7 +14,8 @@ const BLUE = {
 /** Staff pages. The API enforces every permission; these pages only display what it allows. */
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
-    <div style={BLUE} className="mx-auto max-w-[1400px] px-4 py-8 sm:px-6">
+    // Session recordings (Microsoft Clarity) mask all text on staff pages.
+    <div style={BLUE} data-clarity-mask="True" className="mx-auto max-w-[1400px] px-4 py-8 sm:px-6">
       <div className="grid gap-8 lg:grid-cols-[230px_minmax(0,1fr)]">
         <aside className="lg:sticky lg:top-6 lg:self-start">
           <p className="mb-5 ml-3 inline-flex rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-secondary-foreground">

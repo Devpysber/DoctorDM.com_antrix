@@ -1,9 +1,14 @@
 import type { Metadata } from 'next';
 import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { Analytics } from '@/components/analytics';
+import { JsonLd } from '@/components/json-ld';
 import { SampleDataNotice } from '@/components/sample-tag';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
+import { organizationJsonLd, websiteJsonLd } from '@/lib/jsonld';
+import { getSeoSettings } from '@/lib/seo-settings';
+import { indexingAllowed, SITE_DESCRIPTION, SITE_NAME, SITE_URL, openGraph } from '@/lib/site';
 import './globals.css';
 
 const body = Inter({ subsets: ['latin'], variable: '--font-body', display: 'swap' });
@@ -13,20 +18,34 @@ const display = Plus_Jakarta_Sans({
   display: 'swap',
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: 'DoctorDM — Find Healthcare. Verify Information. Stay Connected.',
-    template: '%s | DoctorDM',
-  },
-  description:
-    'Discover healthcare professionals, clinics and hospitals in India. Access accurate professional and institutional information.',
-  // Development builds must never be indexed.
-  robots:
-    process.env.NEXT_PUBLIC_ALLOW_INDEXING === 'true' ? undefined : { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  // Verification codes come from admin (Search integrations) and are added to every page.
+  const seo = await getSeoSettings();
+  const other: Record<string, string> = {};
+  if (seo.bingSiteVerification) other['msvalidate.01'] = seo.bingSiteVerification;
+  return {
+    metadataBase: new URL(SITE_URL),
+    title: {
+      default: 'DoctorDM — Find Healthcare. Verify Information. Stay Connected.',
+      template: '%s | DoctorDM',
+    },
+    description: SITE_DESCRIPTION,
+    applicationName: SITE_NAME,
+    openGraph: openGraph({ path: '/', title: SITE_NAME, description: SITE_DESCRIPTION }),
+    twitter: { card: 'summary_large_image' },
+    verification: {
+      google: seo.googleSiteVerification || undefined,
+      yandex: seo.yandexVerification || undefined,
+      other,
+    },
+    // Development builds must never be indexed.
+    robots: indexingAllowed() ? undefined : { index: false, follow: false },
+  };
+}
 
-export default function RootLayout({ children }: { children: ReactNode }) {
-  const showSampleNotice = process.env.NEXT_PUBLIC_ALLOW_INDEXING !== 'true';
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const showSampleNotice = !indexingAllowed();
+  const seo = await getSeoSettings();
   return (
     <html lang="en-IN" className={`${body.variable} ${display.variable}`}>
       <body className="flex min-h-screen flex-col antialiased">
@@ -42,6 +61,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           {children}
         </main>
         <SiteFooter />
+        <JsonLd data={[organizationJsonLd(), websiteJsonLd()]} />
+        <Analytics ga4Id={seo.ga4MeasurementId} clarityId={seo.clarityProjectId} />
       </body>
     </html>
   );
