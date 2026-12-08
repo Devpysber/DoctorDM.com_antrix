@@ -18,6 +18,10 @@ const nextConfig: NextConfig = {
   // PRD 4.2–4.7 URLs end in a slash.
   trailingSlash: true,
   transpilePackages: ['@doctordm/ui'],
+  // NEXT_OUTPUT=standalone produces a self-contained server bundle (used by the staging preview build).
+  ...(process.env.NEXT_OUTPUT === 'standalone'
+    ? { output: 'standalone' as const, outputFileTracingRoot: path.resolve(__dirname, '../..') }
+    : {}),
   serverExternalPackages: ['@doctordm/database', 'pg', '@prisma/adapter-pg'],
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];

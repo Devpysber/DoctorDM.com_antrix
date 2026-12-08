@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Builds the self-contained staging preview bundle (Next.js standalone + PGlite sample DB).
+# Output: dist/staging-preview/ and dist/staging-preview.zip (upload as a Node.js archive deploy).
+#
+# The build runs in a scratch copy of the repository installed with pnpm's hoisted linker,
+# so the bundle has a plain node_modules tree with no symlinks (hosting file managers and
+# zip extractors do not keep pnpm's symlinked layout). Your own node_modules is not touched.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+BUNDLE="$ROOT/dist/staging-preview"
+# The app lives in app/ with its own node_modules. The bundle root has a dependency-free
+# package.json, so a host that runs `npm install` at the root cannot prune the app's modules.
+OUT="$BUNDLE/app"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+
+rm -rf "$BUNDLE" "$ROOT/dist/staging-preview.zip"
+cd "$ROOT"
+git ls-files -co --exclude-standard -z | tar --null -T - -cf - | tar -xf - -C "$WORK"
+
+cd "$WORK"
+pnpm install --frozen-lockfile --config.node-linker=hoisted
+pnpm --filter @doctordm/database generate
+pnpm --filter @doctordm/shared --filter @doctordm/validation --filter @doctordm/database build
+NEXT_OUTPUT=standalone NEXT_PUBLIC_ALLOW_INDEXING=false pnpm --filter @doctordm/web build
+
+# Standalone server plus the assets Next leaves out of it. -L dereferences every symlink;
+# with the hoisted layout each copied package still resolves its deps from app/node_modules.
+mkdir -p "$OUT"
+cp -aL apps/web/.next/standalone/. "$OUT/"
+mkdir -p "$OUT/apps/web/.next"
+cp -a apps/web/.next/static "$OUT/apps/web/.next/static"
+[ -d apps/web/public ] && cp -a apps/web/public "$OUT/apps/web/public"
+
+# Runtime: PGlite and the launcher. Installed in a scratch dir and copied in,
+# because npm would prune the traced Next.js modules.
+cp scripts/staging/package.json scripts/staging/server.mjs "$OUT/"
+cp scripts/staging/bundle-package.json "$BUNDLE/package.json"
+printf "import './app/server.mjs';\n" > "$BUNDLE/server.mjs"
+mkdir -p "$WORK/.deps"
+cp scripts/staging/package.json "$WORK/.deps/"
+(cd "$WORK/.deps" && npm install --omit=dev --no-audit --no-fund --no-package-lock)
+mkdir -p "$OUT/node_modules/@electric-sql"
+cp -a "$WORK/.deps/node_modules/@electric-sql/." "$OUT/node_modules/@electric-sql/"
+
+# Sample-data snapshot (migrations + development seed).
+mkdir -p "$OUT/data"
+cp scripts/staging/seed-snapshot.mjs "$OUT/"
+node "$OUT/seed-snapshot.mjs" "$WORK" "$OUT/data/doctordm-sample.tar.gz"
+rm "$OUT/seed-snapshot.mjs"
+
+if [ -n "$(find "$BUNDLE" -type l -print -quit)" ]; then
+  echo "Bundle still contains symlinks:" >&2
+  find "$BUNDLE" -type l >&2
+  exit 1
+fi
+(cd "$BUNDLE" && zip -qr ../staging-preview.zip .)
+echo "Bundle: $ROOT/dist/staging-preview.zip"
