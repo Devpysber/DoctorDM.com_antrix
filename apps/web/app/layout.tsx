@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { CookieConsent } from '@/components/cookie-consent';
 import { Analytics } from '@/components/analytics';
 import { JsonLd } from '@/components/json-ld';
 import { SampleDataNotice } from '@/components/sample-tag';
@@ -63,6 +64,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <SiteFooter />
         <JsonLd data={[organizationJsonLd(), websiteJsonLd()]} />
         <Analytics ga4Id={seo.ga4MeasurementId} clarityId={seo.clarityProjectId} />
+        <CookieConsent />
       </body>
     </html>
   );

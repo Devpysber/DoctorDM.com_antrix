@@ -3,6 +3,12 @@
 All notable changes to DoctorDM 2.0 are recorded here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow milestones until the first release.
 
+## [Unreleased] — Cookie consent
+
+### Added
+
+- Cookie banner (`components/cookie-consent.tsx`, `lib/consent.ts`). Google Analytics 4 and Microsoft Clarity load only after the visitor agrees, each chosen separately; "Reject all" is as prominent as "Accept all". The choice is kept for six months, or until the purposes change (`CONSENT_VERSION`), and can be changed or withdrawn from "Cookie settings" in the footer, which also clears GA4 and Clarity cookies (DPDP Act 2023, section 6).
+
 ## [Unreleased] — Clinic and hospital claiming, and the clinic dashboard
 
 ### Added
