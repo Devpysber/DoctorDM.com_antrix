@@ -9,6 +9,7 @@ import { ClaimsModule } from './claims/claims.module';
 import { HealthModule } from './health/health.module';
 import { MailModule } from './mail/mail.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { SeoModule } from './seo/seo.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { PrismaModule } from './prisma/prisma.module';
     HealthModule,
     AuthModule,
     ClaimsModule,
+    SeoModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },
