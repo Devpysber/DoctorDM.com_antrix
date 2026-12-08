@@ -19,11 +19,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-// Two layouts: the uploaded bundle (server.mjs sits next to apps/web/server.js) or an
-// in-place Git build (scripts/staging/server.mjs, standalone output under apps/web/.next).
-const appRoot = fs.existsSync(path.join(here, 'apps/web/server.js'))
-  ? here
-  : path.resolve(here, '../../apps/web/.next/standalone');
+// server.mjs is copied into the bundle next to the standalone apps/web/server.js.
+const appRoot = here;
 const snapshot = fs.readFileSync(path.join(appRoot, 'data/doctordm-sample.tar.gz'));
 const db = await PGlite.create({
   loadDataDir: new Blob([snapshot]),

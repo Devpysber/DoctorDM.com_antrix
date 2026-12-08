@@ -21,8 +21,11 @@ point this at doctordm.com or any production system.**
 ### From Git (Hostinger Node.js Git deploy)
 
 Root directory `.`, package manager `pnpm`, Node.js 22, app type `express`,
-build script `staging:build`, entry file `scripts/staging/server.mjs`.
+build script `staging:build`, entry file `dist/staging-preview/server.mjs`.
 The build runs migrations and the sample seed into the snapshot; nothing else is needed.
+The bundle has no symlinks, because hosts that copy the build output (Hostinger does)
+break pnpm's symlinked `node_modules`. Next builds with webpack, which also works where the
+native SWC binary cannot load (old glibc).
 
 ### As an uploaded archive
 

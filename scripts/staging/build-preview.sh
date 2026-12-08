@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds the self-contained staging preview bundle (Next.js standalone + PGlite sample DB).
-# Output: dist/staging-preview/ and dist/staging-preview.zip (upload as a Node.js archive deploy).
+# Output: dist/staging-preview/ (start with `node dist/staging-preview/server.mjs`) and
+# dist/staging-preview.zip for archive uploads (skip the zip with STAGING_ZIP=0).
 #
 # The build runs in a scratch copy of the repository installed with pnpm's hoisted linker,
 # so the bundle has a plain node_modules tree with no symlinks (hosting file managers and
@@ -16,13 +17,19 @@ trap 'rm -rf "$WORK"' EXIT
 
 rm -rf "$BUNDLE" "$ROOT/dist/staging-preview.zip"
 cd "$ROOT"
-git ls-files -co --exclude-standard -z | tar --null -T - -cf - | tar -xf - -C "$WORK"
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  git ls-files -co --exclude-standard -z | tar --null -T - -cf - | tar -xf - -C "$WORK"
+else
+  tar --exclude=./node_modules --exclude='*/node_modules' --exclude='*/.next' --exclude=./dist -cf - . | tar -xf - -C "$WORK"
+fi
 
 cd "$WORK"
 pnpm install --frozen-lockfile --config.node-linker=hoisted
 pnpm --filter @doctordm/database generate
 pnpm --filter @doctordm/shared --filter @doctordm/validation --filter @doctordm/database build
-NEXT_OUTPUT=standalone NEXT_PUBLIC_ALLOW_INDEXING=false pnpm --filter @doctordm/web build
+# Webpack rather than Turbopack: Turbopack needs the native SWC binary, which some shared
+# hosts cannot load (glibc too old); webpack falls back to the WASM SWC build.
+NEXT_OUTPUT=standalone NEXT_PUBLIC_ALLOW_INDEXING=false pnpm --filter @doctordm/web exec next build --webpack
 
 # Standalone server plus the assets Next leaves out of it. -L dereferences every symlink;
 # with the hoisted layout each copied package still resolves its deps from app/node_modules.
@@ -54,5 +61,8 @@ if [ -n "$(find "$BUNDLE" -type l -print -quit)" ]; then
   find "$BUNDLE" -type l >&2
   exit 1
 fi
-(cd "$BUNDLE" && zip -qr ../staging-preview.zip .)
-echo "Bundle: $ROOT/dist/staging-preview.zip"
+if [ "${STAGING_ZIP:-1}" = "1" ]; then
+  (cd "$BUNDLE" && zip -qr ../staging-preview.zip .)
+  echo "Bundle: $ROOT/dist/staging-preview.zip"
+fi
+echo "Preview built in $BUNDLE. Start with: node $BUNDLE/server.mjs"

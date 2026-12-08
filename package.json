@@ -23,8 +23,8 @@
     "db:deploy": "pnpm --filter @doctordm/database migrate:deploy",
     "db:seed": "pnpm --filter @doctordm/database seed",
     "db:reset": "pnpm --filter @doctordm/database reset",
-    "staging:build": "bash scripts/staging/build-in-place.sh",
-    "staging:start": "node scripts/staging/server.mjs"
+    "staging:build": "STAGING_ZIP=0 bash scripts/staging/build-preview.sh",
+    "staging:start": "node dist/staging-preview/server.mjs"
   },
   "devDependencies": {
     "prettier": "^3.6.2",
