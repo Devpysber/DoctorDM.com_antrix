@@ -56,8 +56,12 @@ process.env.HOSTNAME = process.env.PREVIEW_HOSTNAME ?? '0.0.0.0';
 
 // ── 2. API ──────────────────────────────────────────────────────────────────────────
 let apiHandler = null;
+let apiFailed = false;
 let outbox = null;
-if (fs.existsSync(path.join(apiRoot, 'dist/app.module.js'))) {
+
+// Booted after Next.js is listening: the host expects listen() within a few seconds.
+async function startApi() {
+  if (!fs.existsSync(path.join(apiRoot, 'dist/app.module.js'))) return;
   const apiRequire = createRequire(path.join(apiRoot, 'package.json'));
   process.env.SWAGGER_ENABLED ??= 'true';
   process.env.PRIVATE_STORAGE_DIR ??= path.join(appRoot, 'storage/private');
@@ -74,7 +78,6 @@ if (fs.existsSync(path.join(apiRoot, 'dist/app.module.js'))) {
   configureApp(nest, env);
   if (env.SWAGGER_ENABLED) mountSwagger(nest);
   await nest.init();
-  apiHandler = nest.getHttpAdapter().getInstance();
 
   // No mail provider exists yet: keep what would have been sent, for the outbox page.
   const mail = nest.get(MailService);
@@ -86,6 +89,7 @@ if (fs.existsSync(path.join(apiRoot, 'dist/app.module.js'))) {
   };
 
   await ensureStaffAccount(nest.get(PrismaService).db, apiRequire);
+  apiHandler = nest.getHttpAdapter().getInstance();
   console.log('API ready under /api/v1 (docs at /api/docs)');
 }
 
@@ -168,7 +172,19 @@ http.createServer = function (...args) {
     const next = args[i];
     args[i] = (req, res) => {
       const url = req.url ?? '/';
-      if (apiHandler && url.startsWith('/api/')) return apiHandler(req, res);
+      if (url.startsWith('/api/')) {
+        if (apiHandler) return apiHandler(req, res);
+        res.writeHead(503, { 'Content-Type': 'application/json', 'Retry-After': '5' }).end(
+          JSON.stringify({
+            statusCode: 503,
+            error: 'Service Unavailable',
+            message: apiFailed
+              ? 'The API failed to start.'
+              : 'The API is starting. Try again in a few seconds.',
+          }),
+        );
+        return;
+      }
       if (url.startsWith('/__staging/outbox')) return outboxHandler(req, res);
       return next(req, res);
     };
@@ -178,3 +194,7 @@ http.createServer = function (...args) {
 };
 
 await import(pathToFileURL(path.join(appRoot, 'apps/web/server.js')).href);
+startApi().catch((err) => {
+  apiFailed = true;
+  console.error('API failed to start', err);
+});
