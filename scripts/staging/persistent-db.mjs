@@ -103,6 +103,24 @@ export function findInitialData(dataRoot) {
   return found.find(isFile) ?? searchHome(path.dirname(dataRoot), isFile);
 }
 
+/**
+ * DDM_INITIAL_DATA_URL: download the initial tarball (for hosts where uploading a large file is
+ * awkward). Used only while the database has not been loaded from initial data yet.
+ */
+async function downloadInitialData(url, dest) {
+  const shown = url.replace(/\?.*$/, '');
+  console.log(`Downloading initial data from ${shown}`);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Initial data download failed: HTTP ${res.status} from ${shown}`);
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.length < 1e6 || buf[0] !== 0x1f || buf[1] !== 0x8b) {
+    throw new Error(`Initial data from ${shown} is not a gzip tarball (${buf.length} bytes)`);
+  }
+  fs.writeFileSync(`${dest}.part`, buf, { mode: 0o600 });
+  fs.renameSync(`${dest}.part`, dest);
+  console.log(`Downloaded initial data (${buf.length} bytes)`);
+}
+
 /** Last resort: the file uploaded somewhere else under the home folder (a few levels deep). */
 function searchHome(home, isFile) {
   const names = new Set(['initial.tar.gz', 'ddm-initial-data.tar.gz']);
@@ -166,6 +184,10 @@ export function preparePersistentDatabase({ dataRoot, migrationsDir }) {
 
     const initial = path.join(dataRoot, 'initial.tar.gz');
     const loadedMarker = path.join(dataRoot, 'initial.loaded');
+    const url = process.env.DDM_INITIAL_DATA_URL?.trim();
+    if (url && !fs.existsSync(loadedMarker) && !fs.existsSync(initial)) {
+      await downloadInitialData(url, initial);
+    }
     const source = findInitialData(dataRoot);
     if (source && source !== initial) {
       fs.copyFileSync(source, initial);

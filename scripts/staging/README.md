@@ -49,8 +49,10 @@ survives restarts and redeploys (`persistent-db.mjs`):
 
 - **First start:** an empty data directory is created from `$DDM_DATA_DIR/initial.tar.gz`, or
   from the file named by `DDM_INITIAL_DATA` (moved into the data directory, then deleted, so it
-  can be uploaded to a web-reachable folder such as `public_html`). Without either, the
-  database starts empty.
+  can be uploaded to a web-reachable folder such as `public_html`), or downloaded from
+  `DDM_INITIAL_DATA_URL`. Without any of these the site serves the sample snapshot instead of
+  creating an empty database (set `DDM_ALLOW_EMPTY_DB=yes` to start empty). A database that was
+  created empty before the data arrived is set aside (`pgdata.empty-*`) and replaced.
 - **Every start:** migrations in `app/migrations/` that the database has not had yet are applied
   (tracked in `_ddm_migrations`), after a backup.
 - **Backups:** `$DDM_DATA_DIR/backups/`, before migrations and once a day; the last 7 are kept.

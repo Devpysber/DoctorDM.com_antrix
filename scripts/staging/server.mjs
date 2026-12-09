@@ -44,6 +44,7 @@ const persistent = dataRoot ? await import('./persistent-db.mjs') : null;
 const awaitingUpload =
   dataRoot &&
   process.env.DDM_ALLOW_EMPTY_DB !== 'yes' &&
+  !process.env.DDM_INITIAL_DATA_URL &&
   !fs.existsSync(path.join(dataRoot, 'pgdata/PG_VERSION')) &&
   !persistent.findInitialData(dataRoot);
 if (awaitingUpload) {
