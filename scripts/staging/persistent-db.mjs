@@ -194,7 +194,12 @@ export function preparePersistentDatabase({ dataRoot, migrationsDir }) {
     if (source && source !== initial) {
       fs.copyFileSync(source, initial);
       // An upload in a web-reachable folder is removed once copied.
-      if (source === process.env.DDM_INITIAL_DATA?.trim()) fs.rmSync(source, { force: true });
+      if (
+        source === process.env.DDM_INITIAL_DATA?.trim() ||
+        source.split(path.sep).includes('public_html')
+      ) {
+        fs.rmSync(source, { force: true });
+      }
       console.log(`Copied initial data from ${source}`);
     }
     if (!source && !fs.existsSync(loadedMarker)) {
