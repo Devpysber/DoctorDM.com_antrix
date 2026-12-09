@@ -1,4 +1,12 @@
-import { Building2, History, ShieldCheck, Upload, type LucideIcon } from 'lucide-react';
+import {
+  Building2,
+  Crown,
+  History,
+  Inbox,
+  ShieldCheck,
+  Upload,
+  type LucideIcon,
+} from 'lucide-react';
 
 export type AdminNavItem = {
   href: string;
@@ -34,6 +42,23 @@ export const ADMIN_NAV: { title: string; items: AdminNavItem[] }[] = [
         label: 'Import history',
         icon: History,
         permission: 'listings.import',
+      },
+    ],
+  },
+  {
+    title: 'Plans & enquiries',
+    items: [
+      {
+        href: '/admin/enquiries/',
+        label: 'Enquiries',
+        icon: Inbox,
+        permission: 'enquiries.review',
+      },
+      {
+        href: '/admin/upgrade-requests/',
+        label: 'Pro upgrade requests',
+        icon: Crown,
+        permission: 'subscriptions.manage',
       },
     ],
   },

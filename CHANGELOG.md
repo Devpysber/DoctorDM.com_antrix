@@ -3,6 +3,22 @@
 All notable changes to DoctorDM 2.0 are recorded here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow milestones until the first release.
 
+## [Unreleased] — DoctorDM Pro and enquiries
+
+### Added
+
+- Software plans (PRD part 14): `plans`, `subscriptions`, `upgrade_requests` and `enquiries` tables with one-subject CHECKs and one-active-subscription indexes. The `PRO` plan has no stored price.
+- Enquiries page in the doctor and clinic dashboards. Free accounts see a blurred "How enquiries work" explainer behind an "Upgrade to DoctorDM Pro" overlay; Pro accounts see the enquiries our team has delivered.
+- DoctorDM Pro page in both dashboards: what Pro includes (planned features marked "Coming soon"), what Pro never does, and a "Request Pro" form. No online payment: staff call back and switch Pro on.
+- Enquiry form on public profiles that are on Pro, with a medical-details warning, consent checkbox, honeypot and a 3/min rate limit. Every enquiry is screened by staff before delivery; the notification email carries a link, not the message.
+- Staff pages `/admin/enquiries/` (`enquiries.review`) and `/admin/upgrade-requests/` (`subscriptions.manage`), with audit-logged decisions.
+- 11 integration tests (`plans.e2e-spec.ts`).
+
+### Not included, by design
+
+- No public Pro badge (product owner decision), no search boost or "stand out in search", no paid verification, no review import. Pro never changes search ordering or verification labels (PRD 14.3, 17.2).
+- No payment integration yet (PRD part 15).
+
 ## [Unreleased] — Staging: persistent database with the imported listings
 
 ### Added

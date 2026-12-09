@@ -11,6 +11,7 @@ import { ProfilesModule } from './profiles/profiles.module';
 import { HealthModule } from './health/health.module';
 import { ImportsModule } from './imports/imports.module';
 import { MailModule } from './mail/mail.module';
+import { PlansModule } from './plans/plans.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { SeoModule } from './seo/seo.module';
 
@@ -32,6 +33,7 @@ import { SeoModule } from './seo/seo.module';
     SeoModule,
     ImportsModule,
     InstitutionsModule,
+    PlansModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },

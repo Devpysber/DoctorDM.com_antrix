@@ -27,6 +27,7 @@ import {
   FACILITIES,
   LOCALITIES,
   PERMISSIONS,
+  PLANS,
   PROFESSIONAL_CATEGORIES,
   QUALIFICATIONS,
   REGISTRATION_AUTHORITIES,
@@ -210,6 +211,11 @@ export async function seedReference(prisma: PrismaClient) {
       create: { code, description },
     });
     permissions[code] = row.id;
+  }
+
+  for (const plan of PLANS) {
+    const data = { ...plan, features: [...plan.features] };
+    await prisma.plan.upsert({ where: { code: plan.code }, update: data, create: data });
   }
 
   const roles: Ids = {};
