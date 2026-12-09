@@ -21,7 +21,8 @@ import { JsonLd } from '@/components/json-ld';
 import { Breadcrumbs } from '@/components/page-header';
 import { Disclaimer, ProfileSection, ReportIncorrect } from '@/components/profile-parts';
 import { SampleTag } from '@/components/sample-tag';
-import { getProfessional } from '@/lib/directory';
+import { acceptsEnquiries, getProfessional } from '@/lib/directory';
+import { EnquiryForm } from '@/components/enquiry-form';
 import { professionalJsonLd } from '@/lib/jsonld';
 import {
   directionsHref,
@@ -71,6 +72,7 @@ export default async function ProfessionalPage({ params }: Props) {
   const p = await getProfessional((await params).slug);
   if (!p) notFound();
   const { name, isSample } = splitSampleName(p.fullName);
+  const enquiries = await acceptsEnquiries({ professionalId: p.id });
   const checks = p.registrations.flatMap((r) =>
     r.verificationRecords
       .filter((v) => v.result === 'CONFIRMED')
@@ -418,6 +420,7 @@ export default async function ProfessionalPage({ params }: Props) {
             </Card>
           )}
 
+          {enquiries && <EnquiryForm subjectType="professional" slug={p.slug} name={name} />}
           <ReportIncorrect subject="this professional" />
           <p className="px-1 text-xs text-muted-foreground">
             Last updated {formatDate(p.updatedAt)}

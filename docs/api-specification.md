@@ -90,3 +90,19 @@ All routes need a session and an active `institution_account_users` row; others 
 | POST   | `/api/v1/me/institutions/{id}/change-requests/{requestId}/withdraw`            | Withdraw a pending request                                                                                    |
 
 Institution changes appear in `/api/v1/admin/profile-changes` alongside professional ones. Institution access never edits a professional's name, registration or qualifications.
+
+### Pro plan and enquiries (PRD 14)
+
+`{kind}` is `professionals` or `institutions`. Access needs an active account row (else 404). Professionals: owners request Pro; owners and managers read enquiries. Institutions: listing-wide `OWNER`/`ADMIN` do both; editors and branch-scoped users see the plan only.
+
+| Method | Path                                           | Description                                                                                                                                   |
+| ------ | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/v1/me/{kind}/{id}/plan`                  | `FREE` or `PRO`, features, subscription dates, pending request, `canRequestUpgrade`                                                           |
+| POST   | `/api/v1/me/{kind}/{id}/upgrade-requests`      | Request Pro (`contactPhone?`, `message?`). 409 if already Pro or a request is pending                                                         |
+| GET    | `/api/v1/me/{kind}/{id}/enquiries`             | `{ locked, enquiries }`: delivered enquiries only; `locked` when not on Pro                                                                   |
+| POST   | `/api/v1/enquiries`                            | Public form (no login, 3/min): `subjectType`, `slug`, `name`, `email`, `phone?`, `message`, `consent: true`. 404 unless the profile is on Pro |
+| GET    | `/api/v1/admin/enquiries?status=`              | `enquiries.review`: screening queue                                                                                                           |
+| POST   | `/api/v1/admin/enquiries/{id}/decision`        | `DELIVER` (emails the account a link, not the message) or `DECLINE` with `reason`                                                             |
+| GET    | `/api/v1/admin/upgrade-requests?status=`       | `subscriptions.manage`                                                                                                                        |
+| POST   | `/api/v1/admin/upgrade-requests/{id}/decision` | `APPROVE` (optional `endsAt` date) creates an active subscription; `REJECT` needs a `note`                                                    |
+| POST   | `/api/v1/admin/subscriptions/{id}/cancel`      | `subscriptions.manage`: end an active subscription now                                                                                        |

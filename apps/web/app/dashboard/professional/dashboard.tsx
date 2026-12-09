@@ -15,6 +15,7 @@ import {
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
+import { PlanNavLinks } from '@/components/plans/plan-pages';
 import { ChangeStatus } from '@/components/change-status';
 import { Field, FormError, Select, TextInput, inputCls } from '@/components/form';
 import { ApiError, api, fieldErrors, getMe } from '@/lib/client-api';
@@ -165,6 +166,8 @@ export function ProfessionalDashboard() {
               {s.label}
             </a>
           ))}
+          <div className="my-2 border-t border-border" />
+          <PlanNavLinks kind="professional" id={selected!} />
         </div>
       </nav>
 
@@ -201,6 +204,11 @@ export function ProfessionalDashboard() {
             <div className="flex gap-2">
               <Button asChild variant="outline">
                 <Link href={professionalHref(d.profile.slug)}>View public profile</Link>
+              </Button>
+              <Button asChild variant="outline" className="lg:hidden">
+                <Link href={`/dashboard/professional/enquiries/?id=${d.profile.id}`}>
+                  Enquiries and Pro
+                </Link>
               </Button>
               <Button asChild variant="secondary">
                 <Link href="/account/">My account</Link>

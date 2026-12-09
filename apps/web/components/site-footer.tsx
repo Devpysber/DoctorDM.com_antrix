@@ -1,3 +1,4 @@
+import { CookieSettingsLink } from '@/components/cookie-consent';
 import Link from 'next/link';
 import { LogoMark } from './logo';
 import { type PopularLink, popularSearches } from '@/lib/popular-searches';
@@ -68,6 +69,7 @@ export async function SiteFooter() {
         <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-6 text-xs text-secondary-foreground/60 sm:flex-row sm:justify-between sm:px-6">
           <p>© {new Date().getFullYear()} DoctorDM. A Psyber Technologies product.</p>
           <p>Listings are ordered neutrally. DoctorDM never sells rankings or patient referrals.</p>
+          <CookieSettingsLink className="text-left underline-offset-2 hover:text-secondary-foreground hover:underline" />
         </div>
       </div>
     </footer>

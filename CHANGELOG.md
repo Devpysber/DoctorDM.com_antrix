@@ -16,6 +16,42 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 - Clinics and Hospitals pages overflowed sideways on desktop and mobile, pushing the sidebar off screen: the results column could not shrink below the width of a 274-button pagination row.
 
+## [Unreleased] — DoctorDM Pro and enquiries
+
+### Added
+
+- Software plans (PRD part 14): `plans`, `subscriptions`, `upgrade_requests` and `enquiries` tables with one-subject CHECKs and one-active-subscription indexes. The `PRO` plan has no stored price.
+- Enquiries page in the doctor and clinic dashboards. Free accounts see a blurred "How enquiries work" explainer behind an "Upgrade to DoctorDM Pro" overlay; Pro accounts see the enquiries our team has delivered.
+- DoctorDM Pro page in both dashboards: what Pro includes (planned features marked "Coming soon"), what Pro never does, and a "Request Pro" form. No online payment: staff call back and switch Pro on.
+- Enquiry form on public profiles that are on Pro, with a medical-details warning, consent checkbox, honeypot and a 3/min rate limit. Every enquiry is screened by staff before delivery; the notification email carries a link, not the message.
+- Staff pages `/admin/enquiries/` (`enquiries.review`) and `/admin/upgrade-requests/` (`subscriptions.manage`), with audit-logged decisions.
+- 11 integration tests (`plans.e2e-spec.ts`).
+
+### Not included, by design
+
+- No public Pro badge (product owner decision), no search boost or "stand out in search", no paid verification, no review import. Pro never changes search ordering or verification labels (PRD 14.3, 17.2).
+- No payment integration yet (PRD part 15).
+
+## [Unreleased] — Staging: persistent database with the imported listings
+
+### Added
+
+- `DDM_DATA_DIR` makes the staging database persistent on the host's disk, outside the deployed app: first start loads an initial data tarball, pending migrations apply at every start (with a backup first), daily backups keep the last 7, and a lock lets only one process open the database (`scripts/staging/persistent-db.mjs`, `migrate.mjs`).
+- While no initial data has been loaded, the staging app checks for the tarball once a minute and exits when it appears, so the host restarts it with the data (the host has no working restart control).
+- Staging can create test logins for a super administrator, a doctor and a clinic manager from host environment variables (`STAGING_ADMIN_*`, `STAGING_DOCTOR_*`, `STAGING_CLINIC_*`); the doctor and clinic logins get record access only through an approved claim.
+- `scripts/staging/build-listings-data.mjs` builds that initial tarball: migrations, reference data only and the listing import (3,839 institutions from the supplied exports).
+
+### Fixed
+
+- Embedded database: parallel queries from different connections could interleave inside one extended-protocol exchange ("bind message supplies N parameters"); `pglite-server.mjs` keeps each exchange and transaction together.
+- The staging server now starts listening before it opens the database.
+
+## [Unreleased] — Cookie consent
+
+### Added
+
+- Cookie banner (`components/cookie-consent.tsx`, `lib/consent.ts`). Google Analytics 4 and Microsoft Clarity load only after the visitor agrees, each chosen separately; "Reject all" is as prominent as "Accept all". The choice is kept for six months, or until the purposes change (`CONSENT_VERSION`), and can be changed or withdrawn from "Cookie settings" in the footer, which also clears GA4 and Clarity cookies (DPDP Act 2023, section 6).
+
 ## [Unreleased] — Clinic and hospital claiming, and the clinic dashboard
 
 ### Added

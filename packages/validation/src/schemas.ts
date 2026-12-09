@@ -366,3 +366,68 @@ export const institutionAffiliationProposalSchema = z.object({
 export type InstitutionAffiliationProposalInput = z.infer<
   typeof institutionAffiliationProposalSchema
 >;
+
+// ── Plans and enquiries (PRD 14) ──────────────────────────────────────────────
+
+const optionalNote = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .optional()
+    .transform((v) => v || undefined);
+
+/** "Request upgrade" from a dashboard. Staff call back; nothing is charged here. */
+export const upgradeRequestSchema = z.object({
+  contactPhone: z
+    .union([z.literal(''), indianMobileSchema])
+    .optional()
+    .transform((v) => v || undefined),
+  message: optionalNote(500),
+});
+export type UpgradeRequestInput = z.infer<typeof upgradeRequestSchema>;
+
+export const upgradeDecisionSchema = z
+  .object({
+    action: z.enum(['APPROVE', 'REJECT']),
+    note: z.string().trim().max(1000).optional(),
+    /** End date for the subscription (ISO date). Open-ended when left out. */
+    endsAt: z.iso.date().optional(),
+  })
+  .refine((d) => d.action === 'APPROVE' || (d.note && d.note.length >= 5), {
+    message: 'Explain why the request is rejected',
+    path: ['note'],
+  });
+export type UpgradeDecisionInput = z.infer<typeof upgradeDecisionSchema>;
+
+/** Public enquiry form on a Pro profile. Short by design: no clinical histories (CLAUDE.md rule 6). */
+export const enquirySchema = z.object({
+  subjectType: z.enum(['professional', 'institution']),
+  slug: z.string().trim().min(1).max(200),
+  name: z.string().trim().min(2, 'Enter your name').max(120),
+  email: emailSchema,
+  phone: z
+    .union([z.literal(''), indianMobileSchema])
+    .optional()
+    .transform((v) => v || undefined),
+  message: z
+    .string()
+    .trim()
+    .min(10, 'Write at least 10 characters')
+    .max(1000, 'Keep it under 1000 characters'),
+  consent: z.literal(true, { error: 'Please confirm to send your enquiry' }),
+  /** Honeypot: real visitors never see or fill this field. */
+  website: z.string().max(200).optional(),
+});
+export type EnquiryInput = z.infer<typeof enquirySchema>;
+
+export const enquiryDecisionSchema = z
+  .object({
+    action: z.enum(['DELIVER', 'DECLINE']),
+    reason: z.string().trim().max(500).optional(),
+  })
+  .refine((d) => d.action === 'DELIVER' || (d.reason && d.reason.length >= 3), {
+    message: 'Say why the enquiry is declined',
+    path: ['reason'],
+  });
+export type EnquiryDecisionInput = z.infer<typeof enquiryDecisionSchema>;

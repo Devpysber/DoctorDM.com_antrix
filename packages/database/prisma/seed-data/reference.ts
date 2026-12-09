@@ -388,6 +388,19 @@ export const PERMISSIONS = [
   ['audit.read', 'View audit logs'],
   ['users.manage_roles', 'Grant and revoke staff roles (never their own)'],
   ['settings.manage', 'Manage site integrations (search consoles, analytics, IndexNow)'],
+  ['enquiries.review', 'Screen enquiries from public profiles before they are delivered'],
+  ['subscriptions.manage', 'Handle upgrade requests and activate or end subscriptions'],
+] as const;
+
+/** Software plans (PRD 14). Free is implicit (no subscription). No prices here (PRD 14.6). */
+export const PLANS = [
+  {
+    code: 'PRO',
+    name: 'DoctorDM Pro',
+    description:
+      'Software tools for professionals and institutions. Does not change search ordering or verification.',
+    features: ['enquiries', 'priority_support'],
+  },
 ] as const;
 
 export const ROLES: Record<string, { name: string; permissions: readonly string[] | 'ALL' }> = {
@@ -402,6 +415,7 @@ export const ROLES: Record<string, { name: string; permissions: readonly string[
       'duplicates.merge',
       'listings.import',
       'audit.read',
+      'enquiries.review',
     ],
   },
   VERIFICATION_EXECUTIVE: {
@@ -425,9 +439,12 @@ export const ROLES: Record<string, { name: string; permissions: readonly string[
   CONTENT_EDITOR: { name: 'Content Editor', permissions: ['content.write'] },
   CUSTOMER_SUPPORT_EXECUTIVE: {
     name: 'Customer Support Executive',
-    permissions: ['support.handle', 'professionals.read_internal'],
+    permissions: ['support.handle', 'professionals.read_internal', 'enquiries.review'],
   },
-  FINANCE_ADMINISTRATOR: { name: 'Finance Administrator', permissions: ['finance.read'] },
+  FINANCE_ADMINISTRATOR: {
+    name: 'Finance Administrator',
+    permissions: ['finance.read', 'subscriptions.manage'],
+  },
   COMPLIANCE_REVIEWER: {
     name: 'Compliance Reviewer',
     permissions: ['compliance.review', 'audit.read', 'claims.documents.read'],

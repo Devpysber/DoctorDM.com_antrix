@@ -247,6 +247,10 @@ model User {
   settingsUpdated    SystemSetting[]
   verificationCodes  VerificationCode[]
   importBatches      ImportBatch[]
+  upgradeRequests    UpgradeRequest[]          @relation("UpgradeRequestedBy")
+  upgradeDecisions   UpgradeRequest[]          @relation("UpgradeReviewedBy")
+  subscriptionsSet   Subscription[]
+  enquiryReviews     Enquiry[]
 
   @@map("users")
 }
@@ -522,6 +526,9 @@ model Professional {
   mergesSurvived     RecordMerge[]               @relation("MergeSurvivorProfessional")
   mergesAbsorbed     RecordMerge[]               @relation("MergeAbsorbedProfessional")
   importRows         ImportRow[]
+  subscriptions      Subscription[]
+  upgradeRequests    UpgradeRequest[]
+  enquiries          Enquiry[]
 
   @@index([categoryId])
   @@index([recordStatus, visibility])
@@ -694,6 +701,9 @@ model Institution {
   mergesSurvived      RecordMerge[]             @relation("MergeSurvivorInstitution")
   mergesAbsorbed      RecordMerge[]             @relation("MergeAbsorbedInstitution")
   importRows          ImportRow[]
+  subscriptions       Subscription[]
+  upgradeRequests     UpgradeRequest[]
+  enquiries           Enquiry[]
 
   @@index([type])
   @@index([recordStatus, visibility])
@@ -1323,4 +1333,130 @@ model VerificationCode {
 
   @@index([userId, purpose])
   @@map("verification_codes")
+}
+
+// ───────────────────── Plans, subscriptions and enquiries (PRD 14, 15, 19.6) ─────────────────────
+
+enum SubscriptionStatus {
+  PENDING
+  ACTIVE
+  PAST_DUE
+  SUSPENDED
+  CANCELLED
+  EXPIRED
+  REFUNDED
+}
+
+/// How a subscription started. MANUAL = staff activated it after an upgrade request
+/// (no payment integration yet; Razorpay arrives with PRD part 15).
+enum SubscriptionSource {
+  MANUAL
+  PAYMENT
+}
+
+enum EnquiryStatus {
+  PENDING_REVIEW
+  DELIVERED
+  DECLINED
+}
+
+/// A software plan. Prices are approved separately and are not stored yet (PRD 14.6).
+/// Features are codes from @doctordm/shared PlanFeature. A plan never affects search ordering.
+model Plan {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique
+  name        String
+  description String?
+  features    String[] @default([])
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  subscriptions   Subscription[]
+  upgradeRequests UpgradeRequest[]
+
+  @@map("plans")
+}
+
+/// One account (professional or institution, CHECK in SQL) on one plan. At most one ACTIVE
+/// subscription per account (partial unique indexes in SQL).
+model Subscription {
+  id             String             @id @default(uuid()) @db.Uuid
+  planId         String             @map("plan_id") @db.Uuid
+  professionalId String?            @map("professional_id") @db.Uuid
+  institutionId  String?            @map("institution_id") @db.Uuid
+  status         SubscriptionStatus @default(PENDING)
+  source         SubscriptionSource @default(MANUAL)
+  startsAt       DateTime           @default(now()) @map("starts_at") @db.Timestamptz(6)
+  endsAt         DateTime?          @map("ends_at") @db.Timestamptz(6)
+  activatedById  String?            @map("activated_by_id") @db.Uuid
+  notes          String?
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  plan           Plan               @relation(fields: [planId], references: [id], onDelete: Restrict)
+  professional   Professional?      @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  institution    Institution?       @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  activatedBy    User?              @relation(fields: [activatedById], references: [id], onDelete: SetNull)
+  upgradeRequest UpgradeRequest?
+
+  @@index([professionalId])
+  @@index([institutionId])
+  @@index([status])
+  @@map("subscriptions")
+}
+
+/// "Request upgrade" from the dashboard: staff contact the account, then approve (which
+/// creates an ACTIVE subscription) or reject. Stands in for checkout until payments exist.
+model UpgradeRequest {
+  id             String        @id @default(uuid()) @db.Uuid
+  planId         String        @map("plan_id") @db.Uuid
+  professionalId String?       @map("professional_id") @db.Uuid
+  institutionId  String?       @map("institution_id") @db.Uuid
+  requestedById  String        @map("requested_by_id") @db.Uuid
+  contactPhone   String?       @map("contact_phone")
+  message        String?
+  status         ReviewStatus  @default(PENDING)
+  reviewedById   String?       @map("reviewed_by_id") @db.Uuid
+  reviewedAt     DateTime?     @map("reviewed_at") @db.Timestamptz(6)
+  decisionNote   String?       @map("decision_note")
+  subscriptionId String?       @unique @map("subscription_id") @db.Uuid
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  plan           Plan          @relation(fields: [planId], references: [id], onDelete: Restrict)
+  professional   Professional? @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  institution    Institution?  @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  requestedBy    User          @relation("UpgradeRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+  reviewedBy     User?         @relation("UpgradeReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  subscription   Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@map("upgrade_requests")
+}
+
+/// A short message from a visitor through a Pro profile's enquiry form. Staff screen each one;
+/// only DELIVERED enquiries are shown to the account. Not a medical record: the form asks
+/// visitors not to send clinical details, and the message is capped at 1000 characters.
+model Enquiry {
+  id             String        @id @default(uuid()) @db.Uuid
+  professionalId String?       @map("professional_id") @db.Uuid
+  institutionId  String?       @map("institution_id") @db.Uuid
+  senderName     String        @map("sender_name")
+  senderEmail    String        @map("sender_email")
+  senderPhone    String?       @map("sender_phone")
+  message        String
+  status         EnquiryStatus @default(PENDING_REVIEW)
+  reviewedById   String?       @map("reviewed_by_id") @db.Uuid
+  reviewedAt     DateTime?     @map("reviewed_at") @db.Timestamptz(6)
+  declineReason  String?       @map("decline_reason")
+  consentAt      DateTime      @map("consent_at") @db.Timestamptz(6)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  professional   Professional? @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  institution    Institution?  @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  reviewedBy     User?         @relation(fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([professionalId, status])
+  @@index([institutionId, status])
+  @@map("enquiries")
 }

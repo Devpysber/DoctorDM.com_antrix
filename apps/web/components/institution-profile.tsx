@@ -20,7 +20,8 @@ import { Breadcrumbs } from '@/components/page-header';
 import { Disclaimer, ProfileSection, ReportIncorrect } from '@/components/profile-parts';
 import { ProfessionalCard } from '@/components/professional-card';
 import { SampleTag } from '@/components/sample-tag';
-import { getInstitution, type InstitutionKind } from '@/lib/directory';
+import { acceptsEnquiries, getInstitution, type InstitutionKind } from '@/lib/directory';
+import { EnquiryForm } from '@/components/enquiry-form';
 import { institutionJsonLd } from '@/lib/jsonld';
 import {
   directionsHref,
@@ -71,6 +72,7 @@ export async function InstitutionProfile({ slug, kind }: { slug: string; kind: I
   const i = await getInstitution(slug, kind);
   if (!i) notFound();
   const { name, isSample } = splitSampleName(i.name);
+  const enquiries = await acceptsEnquiries({ institutionId: i.id });
   const checks = i.branches.flatMap((b) =>
     b.verificationRecords.filter((v) => v.result === 'CONFIRMED'),
   );
@@ -298,6 +300,7 @@ export async function InstitutionProfile({ slug, kind }: { slug: string; kind: I
               </Link>
             </Card>
           )}
+          {enquiries && <EnquiryForm subjectType="institution" slug={i.slug} name={name} />}
           <ReportIncorrect subject="this institution" />
           <p className="px-1 text-xs text-muted-foreground">
             Last updated {formatDate(i.updatedAt)}
