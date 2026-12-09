@@ -150,6 +150,23 @@ function searchHome(home, isFile) {
   return walk(home, 4);
 }
 
+/**
+ * Started without initial data: some hosts cannot be told to restart the app, so check for the
+ * upload once a minute and exit when it arrives. The host starts a fresh process on the next
+ * request, and that process loads the data.
+ */
+export function exitWhenInitialDataArrives(dataRoot, intervalMs = 60_000) {
+  const timer = setInterval(() => {
+    const source = findInitialData(dataRoot);
+    if (!source) return;
+    console.log(`Initial data arrived (${source}); restarting to load it`);
+    clearInterval(timer);
+    process.exit(0);
+  }, intervalMs);
+  timer.unref();
+  return timer;
+}
+
 export function preparePersistentDatabase({ dataRoot, migrationsDir }) {
   if (!path.isAbsolute(dataRoot)) throw new Error('DDM_DATA_DIR must be an absolute path');
   fs.mkdirSync(dataRoot, { recursive: true, mode: 0o700 });
@@ -266,6 +283,7 @@ export function preparePersistentDatabase({ dataRoot, migrationsDir }) {
     };
     setTimeout(daily, 60_000).unref();
     setInterval(daily, 60 * 60 * 1000).unref();
+    if (!fs.existsSync(loadedMarker)) exitWhenInitialDataArrives(dataRoot);
   }
 
   async function open() {

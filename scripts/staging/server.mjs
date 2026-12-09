@@ -40,7 +40,8 @@ const apiRoot = path.join(appRoot, 'api');
 const dataRoot = process.env.DDM_DATA_DIR?.trim();
 const persistent = dataRoot ? await import('./persistent-db.mjs') : null;
 // No database and no initial data found yet: run on the sample snapshot rather than create an
-// empty database (set DDM_ALLOW_EMPTY_DB=yes to start empty on purpose). Restart after uploading.
+// empty database (set DDM_ALLOW_EMPTY_DB=yes to start empty on purpose). The app restarts
+// itself within a minute of the upload appearing.
 const awaitingUpload =
   dataRoot &&
   process.env.DDM_ALLOW_EMPTY_DB !== 'yes' &&
@@ -230,6 +231,7 @@ http.createServer = function (...args) {
 // follow. DATABASE_URL already points at the socket, and Prisma connects on first query.
 await import(pathToFileURL(path.join(appRoot, 'apps/web/server.js')).href);
 await openDatabase();
+if (awaitingUpload) persistent.exitWhenInitialDataArrives(dataRoot);
 startApi().catch((err) => {
   apiFailed = true;
   console.error('API failed to start', err);

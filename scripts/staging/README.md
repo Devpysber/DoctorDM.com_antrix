@@ -53,6 +53,10 @@ survives restarts and redeploys (`persistent-db.mjs`):
   `DDM_INITIAL_DATA_URL`. Without any of these the site serves the sample snapshot instead of
   creating an empty database (set `DDM_ALLOW_EMPTY_DB=yes` to start empty). A database that was
   created empty before the data arrived is set aside (`pgdata.empty-*`) and replaced.
+- **Data arriving later:** while no initial data has been loaded, the app checks for it once a
+  minute (including anywhere a few levels under the home folder, such as a Git clone in
+  `public_html/ddm-data/`) and exits when it appears, because some hosts cannot be told to
+  restart the app. The host starts a new process on the next request, which loads the data.
 - **Every start:** migrations in `app/migrations/` that the database has not had yet are applied
   (tracked in `_ddm_migrations`), after a backup.
 - **Backups:** `$DDM_DATA_DIR/backups/`, before migrations and once a day; the last 7 are kept.

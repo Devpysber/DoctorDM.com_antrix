@@ -8,6 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ### Added
 
 - `DDM_DATA_DIR` makes the staging database persistent on the host's disk, outside the deployed app: first start loads an initial data tarball, pending migrations apply at every start (with a backup first), daily backups keep the last 7, and a lock lets only one process open the database (`scripts/staging/persistent-db.mjs`, `migrate.mjs`).
+- While no initial data has been loaded, the staging app checks for the tarball once a minute and exits when it appears, so the host restarts it with the data (the host has no working restart control).
 - `scripts/staging/build-listings-data.mjs` builds that initial tarball: migrations, reference data only and the listing import (3,839 institutions from the supplied exports).
 
 ### Fixed
