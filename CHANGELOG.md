@@ -3,6 +3,26 @@
 All notable changes to DoctorDM 2.0 are recorded here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow milestones until the first release.
 
+## [Unreleased] — Staging: persistent database with the imported listings
+
+### Added
+
+- `DDM_DATA_DIR` makes the staging database persistent on the host's disk, outside the deployed app: first start loads an initial data tarball, pending migrations apply at every start (with a backup first), daily backups keep the last 7, and a lock lets only one process open the database (`scripts/staging/persistent-db.mjs`, `migrate.mjs`).
+- While no initial data has been loaded, the staging app checks for the tarball once a minute and exits when it appears, so the host restarts it with the data (the host has no working restart control).
+- Staging can create test logins for a super administrator, a doctor and a clinic manager from host environment variables (`STAGING_ADMIN_*`, `STAGING_DOCTOR_*`, `STAGING_CLINIC_*`); the doctor and clinic logins get record access only through an approved claim.
+- `scripts/staging/build-listings-data.mjs` builds that initial tarball: migrations, reference data only and the listing import (3,839 institutions from the supplied exports).
+
+### Fixed
+
+- Embedded database: parallel queries from different connections could interleave inside one extended-protocol exchange ("bind message supplies N parameters"); `pglite-server.mjs` keeps each exchange and transaction together.
+- The staging server now starts listening before it opens the database.
+
+## [Unreleased] — Cookie consent
+
+### Added
+
+- Cookie banner (`components/cookie-consent.tsx`, `lib/consent.ts`). Google Analytics 4 and Microsoft Clarity load only after the visitor agrees, each chosen separately; "Reject all" is as prominent as "Accept all". The choice is kept for six months, or until the purposes change (`CONSENT_VERSION`), and can be changed or withdrawn from "Cookie settings" in the footer, which also clears GA4 and Clarity cookies (DPDP Act 2023, section 6).
+
 ## [Unreleased] — Clinic and hospital claiming, and the clinic dashboard
 
 ### Added

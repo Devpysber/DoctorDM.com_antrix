@@ -10,11 +10,11 @@
 import { PGlite } from '@electric-sql/pglite';
 import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { postgis } from '@electric-sql/pglite-postgis';
-import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { startPgliteSocket } from './pglite-server.mjs';
 
 const [repo, out] = process.argv.slice(2);
 const migrationsDir = path.join(repo, 'packages/database/prisma/migrations');
@@ -30,12 +30,7 @@ for (const dir of fs.readdirSync(migrationsDir).sort()) {
 // A private Unix socket, not a TCP port: on shared hosting 127.0.0.1 ports are shared
 // with other accounts on the same server.
 const socketDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ddm-pg-'));
-const server = new PGLiteSocketServer({
-  db,
-  path: path.join(socketDir, '.s.PGSQL.5432'),
-  maxConnections: 10,
-});
-await server.start();
+const server = await startPgliteSocket(db, path.join(socketDir, '.s.PGSQL.5432'));
 // Must be async: a blocking spawn would stall the socket server in this process.
 const status = await new Promise((resolve) => {
   const child = spawn('pnpm', ['--filter', '@doctordm/database', 'seed'], {

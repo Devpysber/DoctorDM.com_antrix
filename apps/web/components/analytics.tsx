@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 import Script from 'next/script';
 import { useEffect } from 'react';
 import { isPrivatePath, track, type AnalyticsEvent } from '@/lib/analytics';
+import { useConsent } from '@/lib/consent';
 
 type Gtag = (...args: unknown[]) => void;
 type GtagWindow = { gtag?: Gtag; dataLayer?: unknown[] };
@@ -26,34 +27,37 @@ function ensureGtag(id: string): Gtag {
 
 /**
  * Google Analytics 4 and Microsoft Clarity, loaded only when staff have entered their IDs on
- * /admin/seo/. Page views are sent by hand so that private pages (accounts, staff tools,
+ * /admin/seo/ AND the visitor has agreed to each in the cookie banner (components/cookie-consent). Page views are sent by hand so that private pages (accounts, staff tools,
  * claims) are never reported. Query strings are not sent: they can hold search text.
  */
 export function Analytics({ ga4Id, clarityId }: { ga4Id: string; clarityId: string }) {
   const pathname = usePathname();
+  const consent = useConsent();
+  const ga4 = consent?.analytics ? ga4Id : '';
+  const clarity = consent?.recordings ? clarityId : '';
 
   useEffect(() => {
-    if (!ga4Id) return;
-    const gtag = ensureGtag(ga4Id);
+    if (!ga4) return;
+    const gtag = ensureGtag(ga4);
     if (isPrivatePath(pathname)) return;
     gtag('event', 'page_view', {
       page_location: `${window.location.origin}${pathname}`,
       page_path: pathname,
       page_title: document.title,
     });
-  }, [ga4Id, pathname]);
+  }, [ga4, pathname]);
 
   return (
     <>
-      {ga4Id && (
+      {ga4 && (
         <Script
-          src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(ga4Id)}`}
+          src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(ga4)}`}
           strategy="afterInteractive"
         />
       )}
-      {clarityId && (
+      {clarity && (
         <Script id="clarity-init" strategy="afterInteractive">
-          {`(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script",${JSON.stringify(clarityId)});`}
+          {`(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script",${JSON.stringify(clarity)});`}
         </Script>
       )}
     </>
