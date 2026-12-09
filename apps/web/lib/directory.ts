@@ -35,7 +35,7 @@ export async function listCities() {
     name: c.name,
     slug: c.slug,
     state: c.state.name,
-    localities: c.localities.map((l) => ({ name: l.name, slug: l.slug })),
+    localities: c.localities.map((l) => ({ id: l.id, name: l.name, slug: l.slug })),
     professionals: Number(byCity.get(c.id)?.professionals ?? 0),
     institutions: Number(byCity.get(c.id)?.institutions ?? 0),
   }));
@@ -189,6 +189,19 @@ const kindTypes = (kind?: InstitutionKind): Prisma.InstitutionWhereInput =>
       ? { type: { not: 'HOSPITAL' } }
       : {};
 
+/** Institution types listed on the Clinics page, in the order the type filter shows them. */
+export const CLINIC_TYPES = [
+  'CLINIC',
+  'DENTAL_CLINIC',
+  'DIAGNOSTIC_CENTRE',
+  'PHYSIOTHERAPY_CENTRE',
+  'HEALTHCARE_CENTRE',
+  'OTHER',
+] as const;
+export type ClinicType = (typeof CLINIC_TYPES)[number];
+export const isClinicType = (v: string | undefined): v is ClinicType =>
+  (CLINIC_TYPES as readonly string[]).includes(v ?? '');
+
 const institutionCardInclude = {
   branches: {
     where: { deletedAt: null },
@@ -206,6 +219,8 @@ export type InstitutionCardData = Prisma.InstitutionGetPayload<{
 
 export type InstitutionSearch = {
   kind?: InstitutionKind;
+  /** Narrows the Clinics page to one type (dental clinic, diagnostic centre...). */
+  type?: string;
   q?: string;
   city?: string;
   locality?: string;
@@ -218,6 +233,7 @@ export async function searchInstitutions(params: InstitutionSearch) {
   const where: Prisma.InstitutionWhereInput = {
     ...PUBLIC,
     ...kindTypes(params.kind),
+    ...(params.kind === 'clinic' && isClinicType(params.type) ? { type: params.type } : {}),
     ...(params.city || params.locality
       ? {
           branches: {
@@ -291,6 +307,37 @@ export async function directoryTotals() {
     db.city.count(),
   ]);
   return { professionals, institutions, cities };
+}
+
+/** Public listing counts by page: Clinics (every non-hospital type) and Hospitals. */
+export async function institutionKindTotals() {
+  const [clinics, hospitals] = await Promise.all([
+    db.institution.count({ where: { ...PUBLIC, ...kindTypes('clinic') } }),
+    db.institution.count({ where: { ...PUBLIC, ...kindTypes('hospital') } }),
+  ]);
+  return { clinics, hospitals };
+}
+
+/**
+ * What the Clinics or Hospitals filters can usefully offer: the departments and localities that
+ * at least one public listing of that kind has. Offering a choice that always returns nothing
+ * (the imported listings have neither yet) only frustrates people.
+ */
+export async function institutionFilterFacets(kind: InstitutionKind) {
+  const listing = { ...PUBLIC, ...kindTypes(kind) };
+  const [departments, branches] = await Promise.all([
+    db.department.findMany({
+      where: { institutions: { some: { institution: listing } } },
+      orderBy: { name: 'asc' },
+    }),
+    db.institutionBranch.findMany({
+      where: { deletedAt: null, institution: listing, address: { localityId: { not: null } } },
+      select: { address: { select: { localityId: true } } },
+      distinct: ['addressId'],
+    }),
+  ]);
+  const localityIds = new Set(branches.map((b) => b.address?.localityId).filter(Boolean));
+  return { departments, localityIds };
 }
 
 export async function listDepartments() {
