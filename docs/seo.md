@@ -15,8 +15,8 @@ Pages pick up a change within about a minute (cached for 60 s).
 | Google site verification     | `<meta name="google-site-verification">` on every page. Paste the code or the whole meta tag. |
 | Bing (`msvalidate.01`)       | Bing Webmaster Tools verification. Bing also feeds ChatGPT search and Copilot.                |
 | Yandex                       | Optional Yandex Webmaster verification.                                                       |
-| GA4 Measurement ID (`G-…`)   | Loads Google Analytics 4 site-wide.                                                           |
-| Microsoft Clarity project ID | Loads Clarity heatmaps and session recordings.                                                |
+| GA4 Measurement ID (`G-…`)   | Loads Google Analytics 4 for visitors who accept analytics cookies in the cookie banner.      |
+| Microsoft Clarity project ID | Loads Clarity heatmaps and recordings for visitors who accept session recordings.             |
 | Ping IndexNow                | Tell IndexNow engines about new and changed profiles (on by default).                         |
 | Allow AI crawlers            | Allow or block AI search and training bots in robots.txt (on by default).                     |
 

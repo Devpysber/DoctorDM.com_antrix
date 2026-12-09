@@ -97,7 +97,9 @@ describe('import engine', () => {
       include: { branches: true },
     });
     expect(hosp.branches[0]!.email).toBeNull();
-    expect(JSON.stringify(hosp)).not.toMatch(/4\.8|x@example/);
+    // Timestamps can contain "4.8" (e.g. 12:07:14.8xxZ): drop them before looking for the rating.
+    const stored = JSON.stringify(hosp).replace(/"\d{4}-\d\d-\d\dT[^"]*"/g, '""');
+    expect(stored).not.toMatch(/4\.8|x@example/);
   });
 
   it('matches a doctor again by registration number', async () => {
