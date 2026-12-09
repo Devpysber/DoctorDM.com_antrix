@@ -3,6 +3,19 @@
 All notable changes to DoctorDM 2.0 are recorded here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow milestones until the first release.
 
+## [Unreleased] — Clinic and hospital listing pages
+
+### Changed
+
+- Clinics and Hospitals pages use the Find a Doctor layout: full-width result rows with type, claim state, address with city and PIN, phone, website, timings and departments when present, and View profile, Directions and Claim actions. "Profile Unclaimed" is now a quiet "Not yet claimed" note.
+- Compact pagination (Previous, 1 … 136 137 138 … 274, Next; "Page X of Y" on phones) on every listing page.
+- The Clinics page has a type filter (clinic, dental clinic, diagnostic, physiotherapy, healthcare centre). City, locality and department filters only offer choices that have listings.
+- Find a Doctor explains that doctor profiles are coming when none are published, with links to clinics, hospitals and "Get listed".
+
+### Fixed
+
+- Clinics and Hospitals pages overflowed sideways on desktop and mobile, pushing the sidebar off screen: the results column could not shrink below the width of a 274-button pagination row.
+
 ## [Unreleased] — DoctorDM Pro and enquiries
 
 ### Added

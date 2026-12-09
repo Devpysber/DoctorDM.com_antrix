@@ -111,7 +111,7 @@ export default function ClaimStatusPage() {
         </Card>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="space-y-6">
           {claim.status === 'PENDING_CONTACT_VERIFICATION' && (
             <Card className="p-6">
