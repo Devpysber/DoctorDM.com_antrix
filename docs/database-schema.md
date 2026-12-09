@@ -61,7 +61,7 @@ In words:
   the reviewer and an optional expiry. Public labels are derived from these rows. `verification_events` is the
   append-only history of claim and verification status changes.
 
-## Tables by domain (52)
+## Tables by domain (56)
 
 | Domain                  | Tables                                                                                                                                                                                                                                |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -71,35 +71,39 @@ In words:
 | Institutions            | `institutions`, `institution_identifiers`, `institution_branches`, `departments`, `institution_departments`, `facilities`, `institution_facilities`, `professional_institutions`                                                      |
 | Claims and verification | `claims`, `claim_documents`, `verification_sources`, `verification_records`, `verification_events`, `profile_change_requests`, `information_reports`                                                                                  |
 | Provenance and quality  | `data_sources`, `record_sources`, `duplicate_candidates`, `record_merges`, `slug_redirects`, `import_batches`, `import_rows`                                                                                                          |
+| Plans and enquiries     | `plans`, `subscriptions`, `upgrade_requests`, `enquiries`                                                                                                                                                                             |
 | Governance              | `audit_logs`, `consent_records`, `privacy_requests`, `support_tickets`, `notifications`, `system_settings`                                                                                                                            |
 
-Deferred to later milestones: subscriptions and billing (no ranking effect, ever), content/articles, reviews.
+Deferred to later milestones: payments and invoices (Razorpay, PRD part 15), content/articles, reviews. Plans never affect search ordering.
 
 ## Database-level rules
 
 These are hand-written in the first migration and covered by `packages/database/test/constraints.int-spec.ts`.
 
-| Rule                                                                   | Mechanism                                                                                |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Registration number unique per authority, not globally                 | unique `(authority_id, registration_number_normalized)`                                  |
-| A claim targets exactly one record, matching its type                  | `claims_exactly_one_target_chk`                                                          |
-| Claim reference is `DDM-CLM-YYYY-NNNNNN`                               | `claims_reference_format_chk` + `claim_reference_seq`                                    |
-| One open claim per claimant per record                                 | partial unique indexes on non-final statuses                                             |
-| A verification record has exactly one subject and a non-empty scope    | `verification_records_exactly_one_subject_chk`, `…_scope_not_empty_chk`                  |
-| Change requests, reports, record sources target exactly one record     | `num_nonnulls(...) = 1` CHECKs                                                           |
-| One active owner per professional / institution                        | partial unique indexes `WHERE role = 'OWNER' AND revoked_at IS NULL`                     |
-| One main branch per institution                                        | partial unique index                                                                     |
-| One primary specialty per professional                                 | partial unique index                                                                     |
-| A branch reference cannot point to another institution's branch        | composite FK `(branch_id, institution_id)` → `institution_branches (id, institution_id)` |
-| Departments/facilities listed once per institution and once per branch | paired partial unique indexes                                                            |
-| Merges: never into self; `MERGED` status iff `merged_into_id` set      | CHECKs on `professionals` and `institutions`                                             |
-| Claim documents ≤ 10 MB and PDF/JPEG/PNG only                          | CHECKs on `claim_documents`                                                              |
-| `audit_logs` and `verification_events` are append-only                 | `forbid_mutation()` trigger on UPDATE/DELETE                                             |
-| User email stored lowercase                                            | CHECK                                                                                    |
-| Location point generated from latitude/longitude                       | generated `geography(Point,4326)` column + GIST index                                    |
-| Search vectors generated from names                                    | generated `tsvector` columns + GIN; trigram GIN on names                                 |
-| A new-listing application always targets a professional                | `claims_creates_listing_professional_chk`                                                |
-| Online consultation link is https and needs at least one mode          | `professionals_online_consult_url_chk`                                                   |
+| Rule                                                                    | Mechanism                                                                                |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Registration number unique per authority, not globally                  | unique `(authority_id, registration_number_normalized)`                                  |
+| A claim targets exactly one record, matching its type                   | `claims_exactly_one_target_chk`                                                          |
+| Claim reference is `DDM-CLM-YYYY-NNNNNN`                                | `claims_reference_format_chk` + `claim_reference_seq`                                    |
+| One open claim per claimant per record                                  | partial unique indexes on non-final statuses                                             |
+| A verification record has exactly one subject and a non-empty scope     | `verification_records_exactly_one_subject_chk`, `…_scope_not_empty_chk`                  |
+| Change requests, reports, record sources target exactly one record      | `num_nonnulls(...) = 1` CHECKs                                                           |
+| One active owner per professional / institution                         | partial unique indexes `WHERE role = 'OWNER' AND revoked_at IS NULL`                     |
+| One main branch per institution                                         | partial unique index                                                                     |
+| One primary specialty per professional                                  | partial unique index                                                                     |
+| A branch reference cannot point to another institution's branch         | composite FK `(branch_id, institution_id)` → `institution_branches (id, institution_id)` |
+| Departments/facilities listed once per institution and once per branch  | paired partial unique indexes                                                            |
+| Merges: never into self; `MERGED` status iff `merged_into_id` set       | CHECKs on `professionals` and `institutions`                                             |
+| Claim documents ≤ 10 MB and PDF/JPEG/PNG only                           | CHECKs on `claim_documents`                                                              |
+| `audit_logs` and `verification_events` are append-only                  | `forbid_mutation()` trigger on UPDATE/DELETE                                             |
+| User email stored lowercase                                             | CHECK                                                                                    |
+| Location point generated from latitude/longitude                        | generated `geography(Point,4326)` column + GIST index                                    |
+| Search vectors generated from names                                     | generated `tsvector` columns + GIN; trigram GIN on names                                 |
+| A new-listing application always targets a professional                 | `claims_creates_listing_professional_chk`                                                |
+| Online consultation link is https and needs at least one mode           | `professionals_online_consult_url_chk`                                                   |
+| Subscriptions, upgrade requests and enquiries target exactly one record | `num_nonnulls(professional_id, institution_id) = 1` CHECKs                               |
+| One ACTIVE subscription and one PENDING upgrade request per account     | partial unique indexes                                                                   |
+| Enquiry message 10 to 1000 characters; reviewed iff decided             | `enquiries_message_length_chk`, `enquiries_decision_chk`                                 |
 
 ### New-listing applications and online consultation (migrations `20261208200000`, `20261208201000`)
 
@@ -112,6 +116,22 @@ These are hand-written in the first migration and covered by `packages/database/
   `professionals.online_consult_url` (the professional's own https booking page). Informational only:
   DoctorDM does not host, arrange or take payment for consultations (PRD 2.2). The public profile shows it only
   when the label is `REGISTRATION_VERIFIED`.
+
+### Plans, subscriptions and enquiries (migration `20261209122158_plans_and_enquiries`)
+
+- `plans`: `code` (unique), `name`, `description`, `features` (codes from `@doctordm/shared` `PlanFeature`),
+  `is_active`. No prices yet (PRD 14.6). The migration inserts the `PRO` plan; the seed upserts it too.
+  Free is the absence of a live subscription.
+- `subscriptions`: one account, one plan, `status` (`SubscriptionStatus`, PRD 15.3), `source` (`MANUAL` until
+  payments exist, then `PAYMENT`), `starts_at`, `ends_at`, `activated_by_id`. A subscription grants features
+  only while `ACTIVE` and inside its dates (`liveSubscriptionWhere` in `@doctordm/database`).
+- `upgrade_requests`: the "Request Pro" button. Staff with `subscriptions.manage` approve (creating an `ACTIVE`
+  `MANUAL` subscription in the same transaction) or reject with a note.
+- `enquiries`: messages from the public enquiry form on Pro profiles. `PENDING_REVIEW` → `DELIVERED` or
+  `DECLINED` by staff with `enquiries.review`; accounts only ever see `DELIVERED` rows. Not a medical record:
+  short, no attachments, and the form asks visitors not to send clinical details. Decisions are written to
+  `audit_logs` without the message text.
+- Nothing here feeds search ordering or verification labels (CLAUDE.md rule 4, PRD 14.3).
 
 ## Sample data
 

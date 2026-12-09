@@ -1,5 +1,6 @@
 import 'server-only';
-import type { Prisma } from '@doctordm/database';
+import { liveSubscriptionWhere, type Prisma } from '@doctordm/database';
+import { PlanFeature } from '@doctordm/shared';
 import { db } from './db';
 
 /**
@@ -357,4 +358,20 @@ export async function listNewListingOptions() {
     })),
     specialties,
   };
+}
+
+// ── Plans ────────────────────────────────────────────────────────────────────────
+
+/**
+ * Whether a profile shows the enquiry form (a DoctorDM Pro feature). Never used for search
+ * ordering or labels: Pro and Free profiles look and rank the same apart from this form.
+ */
+export async function acceptsEnquiries(
+  subject: { professionalId: string } | { institutionId: string },
+) {
+  const row = await db.subscription.findFirst({
+    where: { ...subject, ...liveSubscriptionWhere(PlanFeature.ENQUIRIES) },
+    select: { id: true },
+  });
+  return row !== null;
 }
