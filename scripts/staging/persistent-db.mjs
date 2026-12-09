@@ -186,7 +186,9 @@ export function preparePersistentDatabase({ dataRoot, migrationsDir }) {
     const loadedMarker = path.join(dataRoot, 'initial.loaded');
     const url = process.env.DDM_INITIAL_DATA_URL?.trim();
     if (url && !fs.existsSync(loadedMarker) && !fs.existsSync(initial)) {
-      await downloadInitialData(url, initial);
+      await downloadInitialData(url, initial).catch((e) =>
+        console.error(`Initial data download failed: ${e.message}`),
+      );
     }
     const source = findInitialData(dataRoot);
     if (source && source !== initial) {
