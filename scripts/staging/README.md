@@ -20,6 +20,10 @@ point this at doctordm.com or any production system.**
   create a verification staff account at start-up and to open `/__staging/outbox/` (HTTP
   Basic auth with the same values), which shows the messages the app would have sent, such
   as verification codes. Uploaded claim documents are stored on the host's disk.
+- Optional test logins, created at start-up when both variables of a pair are set:
+  `STAGING_ADMIN_EMAIL`/`_PASSWORD` (super administrator: import wizard, `/admin/seo`),
+  `STAGING_DOCTOR_EMAIL`/`_PASSWORD` and `STAGING_CLINIC_EMAIL`/`_PASSWORD` (plain logins with
+  no record access; they reach a listing only through a claim that staff approve).
 
 ## Build and deploy
 

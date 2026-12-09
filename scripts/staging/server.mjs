@@ -127,29 +127,48 @@ async function startApi() {
   console.log('API ready under /api/v1 (docs at /api/docs)');
 }
 
+/**
+ * Staging test logins, each from a pair of host environment variables (never from Git):
+ * STAGING_STAFF_* is a verification executive, STAGING_ADMIN_* a super administrator, and
+ * STAGING_DOCTOR_* / STAGING_CLINIC_* are plain logins with no record access: they get access to
+ * a listing only through a claim that staff approve, as on the live site.
+ */
+const STAGING_ACCOUNTS = [
+  { env: 'STAFF', name: 'Staging Reviewer', role: 'VERIFICATION_EXECUTIVE' },
+  { env: 'ADMIN', name: 'Staging Administrator', role: 'SUPER_ADMINISTRATOR' },
+  { env: 'DOCTOR', name: 'Staging Doctor', role: null },
+  { env: 'CLINIC', name: 'Staging Clinic Manager', role: null },
+];
+
 async function ensureStaffAccount(prisma, apiRequire) {
-  const email = process.env.STAGING_STAFF_EMAIL?.trim().toLowerCase();
-  const password = process.env.STAGING_STAFF_PASSWORD;
-  if (!email || !password) return;
   const argon2 = apiRequire('argon2');
-  const role = await prisma.role.findUnique({ where: { code: 'VERIFICATION_EXECUTIVE' } });
-  if (!role) throw new Error('Role VERIFICATION_EXECUTIVE missing from the snapshot');
-  const user = await prisma.user.upsert({
-    where: { email },
-    update: {},
-    create: {
-      email,
-      fullName: '[SAMPLE] Staging Reviewer',
-      emailVerifiedAt: new Date(),
-      passwordHash: await argon2.hash(password, { type: argon2.argon2id }),
-    },
-  });
-  await prisma.userRole.upsert({
-    where: { userId_roleId: { userId: user.id, roleId: role.id } },
-    update: {},
-    create: { userId: user.id, roleId: role.id },
-  });
-  console.log('Staging staff account ready');
+  for (const account of STAGING_ACCOUNTS) {
+    const email = process.env[`STAGING_${account.env}_EMAIL`]?.trim().toLowerCase();
+    const password = process.env[`STAGING_${account.env}_PASSWORD`];
+    if (!email || !password) continue;
+    const role = account.role
+      ? await prisma.role.findUnique({ where: { code: account.role } })
+      : null;
+    if (account.role && !role) throw new Error(`Role ${account.role} missing from the snapshot`);
+    const user = await prisma.user.upsert({
+      where: { email },
+      update: {},
+      create: {
+        email,
+        fullName: `[SAMPLE] ${account.name}`,
+        emailVerifiedAt: new Date(),
+        passwordHash: await argon2.hash(password, { type: argon2.argon2id }),
+      },
+    });
+    if (role) {
+      await prisma.userRole.upsert({
+        where: { userId_roleId: { userId: user.id, roleId: role.id } },
+        update: {},
+        create: { userId: user.id, roleId: role.id },
+      });
+    }
+    console.log(`Staging ${account.env.toLowerCase()} account ready`);
+  }
 }
 
 // ── Staging outbox: the emails the app would have sent (verification codes etc.) ─────
