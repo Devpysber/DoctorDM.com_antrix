@@ -20,7 +20,9 @@ import { Breadcrumbs } from '@/components/page-header';
 import { Disclaimer, ProfileSection, ReportIncorrect } from '@/components/profile-parts';
 import { ProfessionalCard } from '@/components/professional-card';
 import { SampleTag } from '@/components/sample-tag';
-import { acceptsEnquiries, getInstitution, type InstitutionKind } from '@/lib/directory';
+import { acceptsEnquiries, getInstitution, leadCount, type InstitutionKind } from '@/lib/directory';
+import { CallbackButton } from '@/components/callback-button';
+import { LeadsWaiting } from '@/components/claim-hook';
 import { EnquiryForm } from '@/components/enquiry-form';
 import { institutionJsonLd } from '@/lib/jsonld';
 import {
@@ -72,7 +74,10 @@ export async function InstitutionProfile({ slug, kind }: { slug: string; kind: I
   const i = await getInstitution(slug, kind);
   if (!i) notFound();
   const { name, isSample } = splitSampleName(i.name);
-  const enquiries = await acceptsEnquiries({ institutionId: i.id });
+  const [enquiries, leads] = await Promise.all([
+    acceptsEnquiries({ institutionId: i.id }),
+    i.isClaimed ? 0 : leadCount({ institutionId: i.id }),
+  ]);
   const checks = i.branches.flatMap((b) =>
     b.verificationRecords.filter((v) => v.result === 'CONFIRMED'),
   );
@@ -143,24 +148,23 @@ export async function InstitutionProfile({ slug, kind }: { slug: string; kind: I
               {[...new Set(i.branches.map((b) => b.address?.city.name).filter(Boolean))].join(', ')}
             </p>
           </div>
-          {(directions || tel) && (
-            <div className="hidden gap-2 sm:mt-6 sm:flex">
-              {tel && (
-                <Button variant="outline" asChild>
-                  <a href={tel}>
-                    <Phone className="h-4 w-4" /> Call
-                  </a>
-                </Button>
-              )}
-              {directions && (
-                <Button asChild>
-                  <a href={directions} target="_blank" rel="noopener noreferrer">
-                    <Navigation className="h-4 w-4" /> Directions
-                  </a>
-                </Button>
-              )}
-            </div>
-          )}
+          <div className="hidden flex-wrap gap-2 sm:mt-6 sm:flex">
+            <CallbackButton subjectType="institution" slug={i.slug} name={name} />
+            {tel && (
+              <Button variant="outline" asChild>
+                <a href={tel}>
+                  <Phone className="h-4 w-4" /> Call
+                </a>
+              </Button>
+            )}
+            {directions && (
+              <Button variant="outline" asChild>
+                <a href={directions} target="_blank" rel="noopener noreferrer">
+                  <Navigation className="h-4 w-4" /> Directions
+                </a>
+              </Button>
+            )}
+          </div>
         </div>
       </Card>
 
@@ -292,6 +296,7 @@ export async function InstitutionProfile({ slug, kind }: { slug: string; kind: I
               <p className="mt-2 text-sm text-muted-foreground">
                 Authorised representatives can claim this listing to keep every location up to date.
               </p>
+              <LeadsWaiting count={leads} className="mt-3" />
               <Link
                 href={`/claim-profile/?institution=${i.slug}`}
                 className="mt-3 inline-block text-sm font-semibold text-primary hover:underline"
@@ -308,26 +313,35 @@ export async function InstitutionProfile({ slug, kind }: { slug: string; kind: I
         </aside>
       </div>
 
-      {(directions || tel) && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 p-3 shadow-[0_-8px_24px_-12px_rgb(0_0_0/0.15)] backdrop-blur sm:hidden">
-          <div className="mx-auto flex max-w-xl gap-2">
-            {tel && (
-              <Button variant="outline" className="h-12 flex-1" asChild>
-                <a href={tel}>
-                  <Phone className="h-4 w-4" /> Call
-                </a>
-              </Button>
-            )}
-            {directions && (
-              <Button className="h-12 flex-1" asChild>
-                <a href={directions} target="_blank" rel="noopener noreferrer">
-                  <Navigation className="h-4 w-4" /> Directions
-                </a>
-              </Button>
-            )}
-          </div>
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 p-3 shadow-[0_-8px_24px_-12px_rgb(0_0_0/0.15)] backdrop-blur sm:hidden">
+        <div className="mx-auto flex max-w-xl gap-2">
+          <CallbackButton
+            subjectType="institution"
+            slug={i.slug}
+            name={name}
+            className="h-12 flex-1"
+          />
+          {tel && (
+            <Button variant="outline" className="h-12 w-12 px-0" asChild>
+              <a href={tel} aria-label="Call">
+                <Phone className="h-5 w-5" />
+              </a>
+            </Button>
+          )}
+          {directions && (
+            <Button variant="outline" className="h-12 w-12 px-0" asChild>
+              <a
+                href={directions}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Directions"
+              >
+                <Navigation className="h-5 w-5" />
+              </a>
+            </Button>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }

@@ -3,6 +3,20 @@
 All notable changes to DoctorDM 2.0 are recorded here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow milestones until the first release.
 
+## [Unreleased] — Patient callback leads
+
+### Added
+
+- "Book / Get callback" is the main button on every doctor, clinic and hospital profile (header on desktop, bottom bar on phones). The patient gives a name, mobile and an optional short reason (300 characters), and confirms the mobile with a 6-digit SMS code before the request is saved.
+- Leads on unclaimed listings stay with DoctorDM: staff see them at Admin → Callback leads with the listing's lead count and a "Copy claim invitation" message ("3 patients asked for a callback from you on DoctorDM. Claim your free profile to see …"). Staff can mark spam.
+- Unclaimed profiles and their claim pages show "N patients asked for a callback here. Claim this profile to see their requests."
+- Once a claim is approved, the listing's owners see every callback request (name, number, reason) on their dashboard Enquiries page, free on every plan, and get an email (without patient details) for each new one.
+- `SmsService`: no SMS provider yet. Codes go to the same outbox as email (staging: `/__staging/outbox/`).
+
+### Changed
+
+- Call and Directions stay on profiles as secondary (outline) buttons; on phones they are icons beside the callback button.
+
 ## [Unreleased] — Clinic and hospital listing pages
 
 ### Changed

@@ -1,5 +1,11 @@
 import { Module } from '@nestjs/common';
 import {
+  LeadsAdminController,
+  LeadsController,
+  LeadsDashboardController,
+} from './leads.controller';
+import { LeadsService } from './leads.service';
+import {
   EnquiriesAdminController,
   EnquiriesController,
   PlanDashboardController,
@@ -13,7 +19,10 @@ import { PlansService } from './plans.service';
     EnquiriesController,
     EnquiriesAdminController,
     SubscriptionsAdminController,
+    LeadsController,
+    LeadsDashboardController,
+    LeadsAdminController,
   ],
-  providers: [PlansService],
+  providers: [PlansService, LeadsService],
 })
 export class PlansModule {}

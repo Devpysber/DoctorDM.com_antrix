@@ -6,7 +6,8 @@ import { notFound } from 'next/navigation';
 import { ClaimSteps } from '@/components/claim-steps';
 import { PageHeader } from '@/components/page-header';
 import { SampleTag } from '@/components/sample-tag';
-import { getProfessional, listAuthoritiesForCategory } from '@/lib/directory';
+import { getProfessional, leadCount, listAuthoritiesForCategory } from '@/lib/directory';
+import { LeadsWaiting } from '@/components/claim-hook';
 import { initials, splitSampleName } from '@/lib/format';
 import { ClaimForm } from './claim-form';
 
@@ -20,7 +21,10 @@ export default async function ClaimProfileFormPage({
 }) {
   const p = await getProfessional((await params).slug);
   if (!p) notFound();
-  const authorities = await listAuthoritiesForCategory(p.categoryId);
+  const [authorities, leads] = await Promise.all([
+    listAuthoritiesForCategory(p.categoryId),
+    p.isClaimed ? 0 : leadCount({ professionalId: p.id }),
+  ]);
   const { name, isSample } = splitSampleName(p.fullName);
   const city = p.affiliations[0]?.branch?.address?.city.name ?? '';
 
@@ -81,6 +85,7 @@ export default async function ClaimProfileFormPage({
             >
               View public profile
             </Link>
+            <LeadsWaiting count={leads} className="mt-4" />
           </Card>
         </aside>
       </div>

@@ -21,7 +21,9 @@ import { JsonLd } from '@/components/json-ld';
 import { Breadcrumbs } from '@/components/page-header';
 import { Disclaimer, ProfileSection, ReportIncorrect } from '@/components/profile-parts';
 import { SampleTag } from '@/components/sample-tag';
-import { acceptsEnquiries, getProfessional } from '@/lib/directory';
+import { acceptsEnquiries, getProfessional, leadCount } from '@/lib/directory';
+import { CallbackButton } from '@/components/callback-button';
+import { LeadsWaiting } from '@/components/claim-hook';
 import { EnquiryForm } from '@/components/enquiry-form';
 import { professionalJsonLd } from '@/lib/jsonld';
 import {
@@ -72,7 +74,10 @@ export default async function ProfessionalPage({ params }: Props) {
   const p = await getProfessional((await params).slug);
   if (!p) notFound();
   const { name, isSample } = splitSampleName(p.fullName);
-  const enquiries = await acceptsEnquiries({ professionalId: p.id });
+  const [enquiries, leads] = await Promise.all([
+    acceptsEnquiries({ professionalId: p.id }),
+    p.isClaimed ? 0 : leadCount({ professionalId: p.id }),
+  ]);
   const checks = p.registrations.flatMap((r) =>
     r.verificationRecords
       .filter((v) => v.result === 'CONFIRMED')
@@ -156,13 +161,22 @@ export default async function ProfessionalPage({ params }: Props) {
               ))}
             </div>
           </div>
-          {!p.isClaimed && (
-            <Button variant="outline" className="sm:mt-6" asChild>
-              <Link href={`/claim-profile/?profile=${p.slug}`}>
-                Is this you? Claim this profile
-              </Link>
-            </Button>
-          )}
+          <div className="flex flex-col gap-2 sm:mt-6">
+            <CallbackButton
+              subjectType="professional"
+              slug={p.slug}
+              name={name}
+              className="hidden sm:inline-flex"
+            />
+            {!p.isClaimed && (
+              <Button variant="outline" asChild>
+                <Link href={`/claim-profile/?profile=${p.slug}`}>
+                  Is this you? Claim this profile
+                </Link>
+              </Button>
+            )}
+            {!p.isClaimed && <LeadsWaiting count={leads} className="max-w-xs" />}
+          </div>
         </div>
       </Card>
 
@@ -344,7 +358,7 @@ export default async function ProfessionalPage({ params }: Props) {
                 )}
                 <div className="grid gap-2 pt-1">
                   {directions && (
-                    <Button asChild>
+                    <Button variant="outline" asChild>
                       <a href={directions} target="_blank" rel="noopener noreferrer">
                         <Navigation className="h-4 w-4" /> Get directions
                       </a>
@@ -428,27 +442,36 @@ export default async function ProfessionalPage({ params }: Props) {
         </aside>
       </div>
 
-      {/* Mobile action bar: the two things people do next */}
-      {(directions || practicePhone) && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 p-3 shadow-[0_-8px_24px_-12px_rgb(0_0_0/0.15)] backdrop-blur lg:hidden">
-          <div className="mx-auto flex max-w-xl gap-2">
-            {practicePhone && (
-              <Button variant="outline" className="h-12 flex-1" asChild>
-                <a href={`tel:${practicePhone.replace(/\s+/g, '')}`}>
-                  <Phone className="h-4 w-4" /> Call
-                </a>
-              </Button>
-            )}
-            {directions && (
-              <Button className="h-12 flex-1" asChild>
-                <a href={directions} target="_blank" rel="noopener noreferrer">
-                  <Navigation className="h-4 w-4" /> Directions
-                </a>
-              </Button>
-            )}
-          </div>
+      {/* Mobile action bar: the main action first, then call and directions */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 p-3 shadow-[0_-8px_24px_-12px_rgb(0_0_0/0.15)] backdrop-blur sm:hidden">
+        <div className="mx-auto flex max-w-xl gap-2">
+          <CallbackButton
+            subjectType="professional"
+            slug={p.slug}
+            name={name}
+            className="h-12 flex-1"
+          />
+          {practicePhone && (
+            <Button variant="outline" className="h-12 w-12 px-0" asChild>
+              <a href={`tel:${practicePhone.replace(/\s+/g, '')}`} aria-label="Call">
+                <Phone className="h-5 w-5" />
+              </a>
+            </Button>
+          )}
+          {directions && (
+            <Button variant="outline" className="h-12 w-12 px-0" asChild>
+              <a
+                href={directions}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Directions"
+              >
+                <Navigation className="h-5 w-5" />
+              </a>
+            </Button>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }

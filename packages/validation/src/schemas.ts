@@ -431,3 +431,31 @@ export const enquiryDecisionSchema = z
     path: ['reason'],
   });
 export type EnquiryDecisionInput = z.infer<typeof enquiryDecisionSchema>;
+
+// ── Patient callback leads ("Book / Get callback") ───────────────────────────
+
+/** Step 1: send a one-time SMS code to the patient's mobile. */
+export const leadOtpSchema = z.object({ phone: indianMobileSchema });
+export type LeadOtpInput = z.infer<typeof leadOtpSchema>;
+
+/** Step 2: the code plus the request. Short by design: no clinical histories (CLAUDE.md rule 6). */
+export const leadSchema = z.object({
+  subjectType: z.enum(['professional', 'institution']),
+  slug: z.string().trim().min(1).max(200),
+  name: z.string().trim().min(2, 'Enter your name').max(120),
+  phone: indianMobileSchema,
+  need: z
+    .string()
+    .trim()
+    .max(300, 'Keep it under 300 characters')
+    .optional()
+    .transform((v) => v || undefined),
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'Enter the 6-digit code'),
+  consent: z.literal(true, { error: 'Please confirm to request a callback' }),
+  /** Honeypot: real visitors never see or fill this field. */
+  website: z.string().max(200).optional(),
+});
+export type LeadInput = z.infer<typeof leadSchema>;

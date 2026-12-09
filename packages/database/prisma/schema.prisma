@@ -251,6 +251,7 @@ model User {
   upgradeDecisions   UpgradeRequest[]          @relation("UpgradeReviewedBy")
   subscriptionsSet   Subscription[]
   enquiryReviews     Enquiry[]
+  leadsMarked        Lead[]
 
   @@map("users")
 }
@@ -529,6 +530,7 @@ model Professional {
   subscriptions      Subscription[]
   upgradeRequests    UpgradeRequest[]
   enquiries          Enquiry[]
+  leads              Lead[]
 
   @@index([categoryId])
   @@index([recordStatus, visibility])
@@ -704,6 +706,7 @@ model Institution {
   subscriptions       Subscription[]
   upgradeRequests     UpgradeRequest[]
   enquiries           Enquiry[]
+  leads               Lead[]
 
   @@index([type])
   @@index([recordStatus, visibility])
@@ -1459,4 +1462,55 @@ model Enquiry {
   @@index([professionalId, status])
   @@index([institutionId, status])
   @@map("enquiries")
+}
+
+// ───────────────────── Patient callback leads (Book / Get callback) ─────────────────────
+
+enum LeadStatus {
+  NEW
+  SPAM
+}
+
+/// "Book / Get callback" from a public profile. Free for every listing: the patient's phone is
+/// verified with a one-time SMS code first. Leads on unclaimed listings stay with DoctorDM
+/// (staff admin) and are shown to the owner once a claim is APPROVED. Not a medical record:
+/// `need` is capped at 300 characters and the form asks for no clinical details.
+model Lead {
+  id              String        @id @default(uuid()) @db.Uuid
+  professionalId  String?       @map("professional_id") @db.Uuid
+  institutionId   String?       @map("institution_id") @db.Uuid
+  patientName     String        @map("patient_name")
+  /// E.164, verified by PhoneOtp before the lead is created.
+  patientPhone    String        @map("patient_phone")
+  need            String?
+  status          LeadStatus    @default(NEW)
+  phoneVerifiedAt DateTime      @map("phone_verified_at") @db.Timestamptz(6)
+  consentAt       DateTime      @map("consent_at") @db.Timestamptz(6)
+  markedById      String?       @map("marked_by_id") @db.Uuid
+  markedAt        DateTime?     @map("marked_at") @db.Timestamptz(6)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  professional    Professional? @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  institution     Institution?  @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  markedBy        User?         @relation(fields: [markedById], references: [id], onDelete: SetNull)
+
+  @@index([professionalId, status])
+  @@index([institutionId, status])
+  @@index([createdAt])
+  @@map("leads")
+}
+
+/// One-time SMS code for an anonymous visitor's phone (no login). Only a salted hash is stored;
+/// codes expire after 10 minutes and allow 5 attempts.
+model PhoneOtp {
+  id         String    @id @default(uuid()) @db.Uuid
+  phone      String
+  codeHash   String    @map("code_hash")
+  attempts   Int       @default(0)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(6)
+  consumedAt DateTime? @map("consumed_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([phone, createdAt])
+  @@map("phone_otps")
 }

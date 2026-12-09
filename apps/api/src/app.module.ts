@@ -14,6 +14,7 @@ import { MailModule } from './mail/mail.module';
 import { PlansModule } from './plans/plans.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { SeoModule } from './seo/seo.module';
+import { SmsModule } from './sms/sms.module';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { SeoModule } from './seo/seo.module';
     PrismaModule,
     AuditModule,
     MailModule,
+    SmsModule,
     HealthModule,
     AuthModule,
     ClaimsModule,

@@ -432,7 +432,7 @@ export class PlansService {
    * so accounts cannot be probed. Professionals: owners request upgrades, owners and managers
    * read enquiries. Institutions: listing-wide owners and admins do both.
    */
-  private async requireAccess(
+  async requireAccess(
     auth: AuthContext,
     subject: Subject,
     opts: { forEnquiries?: boolean } = {},

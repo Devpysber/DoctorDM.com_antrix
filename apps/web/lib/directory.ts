@@ -422,3 +422,13 @@ export async function acceptsEnquiries(
   });
   return row !== null;
 }
+
+// ── Callback leads ───────────────────────────────────────────────────────────────
+
+/**
+ * How many patients asked this listing for a callback (spam excluded). Shown on unclaimed
+ * listings as the reason to claim; the leads themselves are only visible after a claim is APPROVED.
+ */
+export async function leadCount(subject: { professionalId: string } | { institutionId: string }) {
+  return db.lead.count({ where: { ...subject, status: 'NEW' } });
+}

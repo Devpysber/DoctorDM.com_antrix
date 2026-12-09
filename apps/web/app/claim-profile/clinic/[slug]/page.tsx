@@ -6,7 +6,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PageHeader } from '@/components/page-header';
 import { SampleTag } from '@/components/sample-tag';
-import { getInstitutionForClaim } from '@/lib/directory';
+import { getInstitutionForClaim, leadCount } from '@/lib/directory';
+import { LeadsWaiting } from '@/components/claim-hook';
 import { institutionHref, institutionTypeText, splitSampleName } from '@/lib/format';
 import { InstitutionClaimForm } from './institution-claim-form';
 
@@ -22,6 +23,7 @@ export default async function ClaimInstitutionPage({
   if (!i) notFound();
   const { name, isSample } = splitSampleName(i.name);
   const city = i.branches[0]?.address?.city.name;
+  const leads = i.isClaimed ? 0 : await leadCount({ institutionId: i.id });
 
   return (
     <>
@@ -74,6 +76,7 @@ export default async function ClaimInstitutionPage({
             >
               View public listing
             </Link>
+            <LeadsWaiting count={leads} className="mt-4" />
           </Card>
           <Card className="p-6 text-sm">
             <h2 className="text-base font-semibold">You will need</h2>

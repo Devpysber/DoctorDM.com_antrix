@@ -235,6 +235,74 @@ function EmptyInbox({ text }: { text: string }) {
   );
 }
 
+type Lead = {
+  id: string;
+  patientName: string;
+  patientPhone: string;
+  need: string | null;
+  createdAt: string;
+};
+
+/** "Book / Get callback" requests: free for every claimed listing, phone verified by SMS code. */
+function CallbackLeads({ kind, id }: { kind: DashboardKind; id: string }) {
+  const [leads, setLeads] = useState<Lead[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    setLeads(null);
+    setError(null);
+    api<{ leads: Lead[] }>(`/me/${kind}s/${id}/leads`)
+      .then((r) => setLeads(r.leads))
+      .catch((e: unknown) =>
+        setError(e instanceof ApiError ? e.message : 'Could not load callback requests.'),
+      );
+  }, [kind, id]);
+
+  return (
+    <section className="space-y-3">
+      <h2 className="flex items-center gap-2 text-xl font-bold">
+        <Phone className="size-5 text-primary" aria-hidden /> Callback requests
+        {leads && leads.length > 0 && (
+          <span className="rounded-full bg-primary-soft px-2 py-0.5 text-sm text-primary">
+            {leads.length}
+          </span>
+        )}
+      </h2>
+      <p className="text-sm text-muted-foreground">
+        Patients who pressed &ldquo;Book / Get callback&rdquo; on your profile. Each mobile number
+        was confirmed with an SMS code. Please call them back soon.
+      </p>
+      <FormError message={error} />
+      {!leads ? (
+        !error && <Card className="h-24 animate-pulse bg-muted" />
+      ) : leads.length === 0 ? (
+        <Card className="p-6 text-center text-sm text-muted-foreground">
+          No callback requests yet.
+        </Card>
+      ) : (
+        <ul className="space-y-3">
+          {leads.map((l) => (
+            <li key={l.id}>
+              <Card className="flex flex-wrap items-start justify-between gap-3 p-5">
+                <div>
+                  <p className="font-semibold">{l.patientName}</p>
+                  <a
+                    href={`tel:${l.patientPhone}`}
+                    className="mt-0.5 inline-flex items-center gap-1 text-sm text-primary hover:underline"
+                  >
+                    <Phone className="size-3.5" aria-hidden /> {l.patientPhone}
+                  </a>
+                  {l.need && <p className="mt-2 whitespace-pre-line text-sm">{l.need}</p>}
+                </div>
+                <p className="text-sm text-muted-foreground">{formatDateString(l.createdAt)}</p>
+              </Card>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export function EnquiriesPage({ kind }: { kind: DashboardKind }) {
   const { accounts, id, setId } = useAccount(kind);
   const [data, setData] = useState<{ locked: boolean; enquiries: Enquiry[] } | null>(null);
@@ -257,10 +325,12 @@ export function EnquiriesPage({ kind }: { kind: DashboardKind }) {
       <header>
         <h1 className="text-3xl font-bold">Enquiries</h1>
         <p className="mt-1 text-muted-foreground">
-          Messages from the enquiry form on your public profile. Our team reviews each one before it
-          reaches you.
+          Patients who asked for a callback from your public profile, and messages from the Pro
+          enquiry form.
         </p>
       </header>
+      {id && <CallbackLeads kind={kind} id={id} />}
+      <h2 className="text-xl font-bold">Enquiry form</h2>
       <FormError message={error} />
       {!data ? (
         !error && <Card className="h-64 animate-pulse bg-muted" />
