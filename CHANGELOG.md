@@ -3,6 +3,13 @@
 All notable changes to DoctorDM 2.0 are recorded here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow milestones until the first release.
 
+## [Unreleased] — Real email and email change
+
+### Added
+
+- Email is sent over SMTP when `SMTP_HOST`, `SMTP_PORT` (465 default), `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` and optionally `MAIL_REPLY_TO` are set (Hostinger: smtp.hostinger.com, noreply@doctordm.com). Without them email only reaches the in-memory outbox, as before. A failed send is logged and never fails the request; delivered emails do not keep their text in memory. The outbox page shows sent or failed per email.
+- Change your login email from the account page: enter the new address and your current password, then the 6-digit code sent to the new address. Nothing changes until the code is entered. The new address counts as verified, other sessions are signed out, the old address is told, and the change is written to `audit_logs` (`user.email_changed`). New code purpose `EMAIL_CHANGE` (migration `20261210200000_email_change_code`).
+
 ## [Unreleased] — Patient callback leads
 
 ### Added

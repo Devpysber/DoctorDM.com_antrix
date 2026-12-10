@@ -107,6 +107,13 @@ Institution changes appear in `/api/v1/admin/profile-changes` alongside professi
 | POST   | `/api/v1/admin/upgrade-requests/{id}/decision` | `APPROVE` (optional `endsAt` date) creates an active subscription; `REJECT` needs a `note`                                                    |
 | POST   | `/api/v1/admin/subscriptions/{id}/cancel`      | `subscriptions.manage`: end an active subscription now                                                                                        |
 
+### Account email change
+
+| Method | Path                                | Description                                                                                                                              |
+| ------ | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/api/v1/auth/email/change`         | Signed in (3/min): `newEmail`, `password`. 202; sends a 6-digit code to the new address. 401 wrong password, 409 address taken, 400 same |
+| POST   | `/api/v1/auth/email/change/confirm` | Signed in (10/min): `code`. Switches the login email (verified), signs out other sessions, emails the old address, audited               |
+
 ### Patient callback leads ("Book / Get callback")
 
 | Method | Path                            | Description                                                                                                                                             |

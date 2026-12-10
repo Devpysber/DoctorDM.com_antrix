@@ -1,7 +1,12 @@
 import { Body, Controller, Get, HttpCode, Post, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { loginSchema, oneTimeCodeSchema, registerSchema } from '@doctordm/validation';
+import {
+  emailChangeSchema,
+  loginSchema,
+  oneTimeCodeSchema,
+  registerSchema,
+} from '@doctordm/validation';
 import type { Response } from 'express';
 import { createZodDto } from 'nestjs-zod';
 import { loadEnv } from '../common/config/env';
@@ -12,6 +17,7 @@ import { assertSameOrigin, clientInfo, CurrentAuth, SessionGuard } from './guard
 class RegisterDto extends createZodDto(registerSchema) {}
 class LoginDto extends createZodDto(loginSchema) {}
 class CodeDto extends createZodDto(oneTimeCodeSchema) {}
+class EmailChangeDto extends createZodDto(emailChangeSchema) {}
 
 function setSessionCookie(res: Response, token: string, expires: Date) {
   res.cookie(SESSION_COOKIE, token, {
@@ -95,5 +101,34 @@ export class AuthController {
   async resend(@CurrentAuth() a: AuthContext) {
     await this.auth.sendEmailCode(a.userId, a.email);
     return { ok: true };
+  }
+
+  /** Sends a code to the new address. Needs the current password. */
+  @Post('email/change')
+  @HttpCode(202)
+  @UseGuards(SessionGuard)
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  async changeEmail(
+    @CurrentAuth() a: AuthContext,
+    @Body() body: EmailChangeDto,
+    @Req() req: AuthedRequest,
+  ) {
+    assertSameOrigin(req);
+    await this.auth.requestEmailChange(a.userId, body);
+    return { ok: true, codeSentTo: body.newEmail };
+  }
+
+  /** Switches the login email once the code sent to the new address is entered. */
+  @Post('email/change/confirm')
+  @HttpCode(200)
+  @UseGuards(SessionGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async confirmEmailChange(
+    @CurrentAuth() a: AuthContext,
+    @Body() body: CodeDto,
+    @Req() req: AuthedRequest,
+  ) {
+    assertSameOrigin(req);
+    return this.auth.confirmEmailChange(a.userId, a.sessionId, body.code, clientInfo(req));
   }
 }

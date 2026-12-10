@@ -197,6 +197,7 @@ enum CodePurpose {
   EMAIL_VERIFICATION
   CLAIM_CONTACT
   PASSWORD_RESET
+  EMAIL_CHANGE
 }
 
 enum NotificationStatus {

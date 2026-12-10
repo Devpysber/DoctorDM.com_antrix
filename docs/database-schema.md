@@ -146,6 +146,12 @@ These are hand-written in the first migration and covered by `packages/database/
 - `phone_otps`: anonymous one-time SMS codes. Salted SHA-256 hash only, 10-minute expiry, 5 attempts, at most
   3 codes per number per 15 minutes; a new code voids older unused ones.
 
+### Email change codes (migration `20261210200000_email_change_code`)
+
+- `CodePurpose` gains `EMAIL_CHANGE`: a `verification_codes` row whose `target` is the new address. The
+  login email changes only when that code is consumed; the change is written to `audit_logs`
+  (`user.email_changed`, before and after address).
+
 ## Sample data
 
 `pnpm db:seed` loads reference data (categories, authorities, qualifications, specialties, departments, facilities,
