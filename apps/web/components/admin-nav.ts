@@ -1,5 +1,10 @@
 import {
+  BarChart3,
   Building2,
+  ListChecks,
+  Settings2,
+  Target,
+  Users,
   Crown,
   History,
   Inbox,
@@ -22,6 +27,36 @@ export type AdminNavItem = {
  * items the signed-in staff member has no permission for.
  */
 export const ADMIN_NAV: { title: string; items: AdminNavItem[] }[] = [
+  {
+    title: 'Sales',
+    items: [
+      { href: '/admin/crm/', label: 'My day', icon: Target, permission: 'sales.work' },
+      {
+        href: '/admin/crm/prospects/',
+        label: 'Prospects',
+        icon: ListChecks,
+        permission: 'sales.work',
+      },
+      {
+        href: '/admin/sales/',
+        label: 'Sales dashboard',
+        icon: BarChart3,
+        permission: 'sales.manage',
+      },
+      {
+        href: '/admin/sales/team/',
+        label: 'Team & cities',
+        icon: Users,
+        permission: 'sales.manage',
+      },
+      {
+        href: '/admin/sales/settings/',
+        label: 'WhatsApp & automations',
+        icon: Settings2,
+        permission: 'sales.manage',
+      },
+    ],
+  },
   {
     title: 'Listings & claims',
     items: [
@@ -51,7 +86,7 @@ export const ADMIN_NAV: { title: string; items: AdminNavItem[] }[] = [
     items: [
       {
         href: '/admin/leads/',
-        label: 'Callback leads',
+        label: 'Patient leads',
         icon: PhoneCall,
         permission: 'enquiries.review',
       },

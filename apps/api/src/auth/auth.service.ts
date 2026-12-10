@@ -1,5 +1,10 @@
-import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
-import type { LoginInput, RegisterInput } from '@doctordm/validation';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
+import type { ChangePasswordInput, LoginInput, RegisterInput } from '@doctordm/validation';
 import * as argon2 from 'argon2';
 import { createHash, randomBytes } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
@@ -76,6 +81,35 @@ export class AuthService {
     if (!ok || !user) throw new UnauthorizedException('Email or password is incorrect.');
     await db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
     return this.createSession(user.id, client);
+  }
+
+  /** Change the password; every other session of the user is signed out. */
+  async changePassword(auth: { userId: string; sessionId: string }, input: ChangePasswordInput) {
+    const db = this.prisma.db;
+    const user = await db.user.findUniqueOrThrow({ where: { id: auth.userId } });
+    if (!(await argon2.verify(user.passwordHash, input.currentPassword)))
+      throw new BadRequestException('Your current password is not correct.');
+    if (input.currentPassword === input.newPassword)
+      throw new BadRequestException('Choose a password you have not used here.');
+    await db.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: auth.userId },
+        data: { passwordHash: await argon2.hash(input.newPassword, HASH_OPTIONS) },
+      });
+      await tx.session.updateMany({
+        where: { userId: auth.userId, revokedAt: null, id: { not: auth.sessionId } },
+        data: { revokedAt: new Date() },
+      });
+      await this.audit.log(
+        {
+          actorId: auth.userId,
+          action: 'user.password_changed',
+          entityType: 'user',
+          entityId: auth.userId,
+        },
+        tx,
+      );
+    });
   }
 
   async logout(sessionId: string) {

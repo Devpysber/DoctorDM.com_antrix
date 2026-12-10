@@ -28,6 +28,25 @@ const envSchema = z.object({
    * up): no code; leads are saved unverified and staff confirm them by phone. `sms`: one-time code.
    */
   LEAD_PHONE_VERIFICATION: z.enum(['off', 'sms']).default('off'),
+  /**
+   * Optional AI for the sales CRM (next calls, pitch drafts): any OpenAI-compatible chat API,
+   * e.g. Groq (https://api.groq.com/openai/v1), OpenRouter (https://openrouter.ai/api/v1) or a
+   * self-hosted Ollama (http://localhost:11434/v1) running an open-source model. Without it the
+   * CRM uses its built-in rule-based scoring and message templates.
+   */
+  AI_API_BASE_URL: z.url().optional(),
+  AI_API_KEY: z.string().min(1).optional(),
+  AI_MODEL: z.string().min(1).default('llama-3.3-70b-versatile'),
+  /**
+   * Official WhatsApp Business (Meta Cloud) API, once approved. Until then the site uses free
+   * click-to-chat links (wa.me) and these stay unset.
+   */
+  WHATSAPP_CLOUD_TOKEN: z.string().min(1).optional(),
+  WHATSAPP_CLOUD_PHONE_NUMBER_ID: z.string().regex(/^\d+$/).optional(),
+  WHATSAPP_WEBHOOK_VERIFY_TOKEN: z.string().min(16).optional(),
+  WHATSAPP_APP_SECRET: z.string().min(16).optional(),
+  /** Background sales automations (scoring, conversions, sequences, digests). */
+  SALES_AUTOMATIONS: z.enum(['on', 'off']).default('on'),
   SWAGGER_ENABLED: z
     .enum(['true', 'false'])
     .default('true')

@@ -14,6 +14,8 @@ import type { AuthContext } from '../auth/auth.types';
 import { loadEnv } from '../common/config/env';
 import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { upsertPatientContact } from '../sales/contacts';
+import { SalesHooksService } from '../sales/sales-hooks.service';
 import { SmsService } from '../sms/sms.service';
 import { PlansService, type Subject } from './plans.service';
 
@@ -51,6 +53,7 @@ export class LeadsService {
     private readonly mail: MailService,
     private readonly sms: SmsService,
     private readonly plans: PlansService,
+    private readonly hooks: SalesHooksService,
   ) {}
 
   // ── Public ────────────────────────────────────────────────────────────────
@@ -121,9 +124,16 @@ export class LeadsService {
     const lead = await db.$transaction(async (tx) => {
       if (verify) await this.consumeCode(tx, input.phone, input.code!);
       const now = new Date();
+      const contact = await upsertPatientContact(tx, {
+        phone: input.phone,
+        name: input.name,
+        source: 'CALLBACK',
+      });
       return tx.lead.create({
         data: {
           ...subjectWhere(subject),
+          source: 'CALLBACK',
+          contactId: contact.id,
           patientName: input.name,
           patientPhone: input.phone,
           need: input.need ?? null,
@@ -134,6 +144,7 @@ export class LeadsService {
       });
     });
     await this.notifyManagers(subject);
+    await this.hooks.onPatientLead(subject, 'CALLBACK', { notifyManagers: false });
     return { status: 'received' as const, id: lead.id };
   }
 
@@ -150,6 +161,7 @@ export class LeadsService {
         patientName: true,
         patientPhone: true,
         need: true,
+        source: true,
         phoneVerifiedAt: true,
         createdAt: true,
       },
@@ -159,20 +171,22 @@ export class LeadsService {
 
   // ── Staff ─────────────────────────────────────────────────────────────────
 
-  async listForStaff(filter: 'unclaimed' | 'claimed' | 'spam' | 'all' = 'unclaimed') {
+  async listForStaff(filter: 'unclaimed' | 'claimed' | 'general' | 'spam' | 'all' = 'unclaimed') {
     const db = this.prisma.db;
     const where: Prisma.LeadWhereInput =
       filter === 'spam'
         ? { status: 'SPAM' }
         : filter === 'all'
           ? { status: 'NEW' }
-          : {
-              status: 'NEW',
-              OR: [
-                { professional: { isClaimed: filter === 'claimed' } },
-                { institution: { isClaimed: filter === 'claimed' } },
-              ],
-            };
+          : filter === 'general'
+            ? { status: 'NEW', institutionId: null, professionalId: null }
+            : {
+                status: 'NEW',
+                OR: [
+                  { professional: { isClaimed: filter === 'claimed' } },
+                  { institution: { isClaimed: filter === 'claimed' } },
+                ],
+              };
     const rows = await db.lead.findMany({
       where,
       orderBy: { createdAt: 'desc' },
@@ -207,10 +221,14 @@ export class LeadsService {
       ...byInst.map((g) => [g.institutionId!, g._count._all] as const),
     ]);
     return rows.map((r) => {
-      const s = r.professional ?? r.institution!;
+      // A WhatsApp enquiry from a page that is not a listing has no listing.
+      const s = r.professional ?? r.institution;
       return {
         id: r.id,
         status: r.status,
+        source: r.source,
+        refCode: r.refCode,
+        pagePath: r.pagePath,
         patientName: r.patientName,
         patientPhone: r.patientPhone,
         need: r.need,
@@ -218,16 +236,18 @@ export class LeadsService {
         createdAt: r.createdAt,
         markedAt: r.markedAt,
         markedBy: r.markedBy?.fullName ?? r.markedBy?.email ?? null,
-        isClaimed: s.isClaimed,
-        listingLeadCount: counts.get(s.id) ?? 0,
+        isClaimed: s?.isClaimed ?? false,
+        listingLeadCount: s ? (counts.get(s.id) ?? 0) : 0,
         subject: r.professional
           ? { kind: 'professional', name: r.professional.fullName, slug: r.professional.slug }
-          : {
-              kind: 'institution',
-              name: r.institution!.name,
-              slug: r.institution!.slug,
-              type: r.institution!.type,
-            },
+          : r.institution
+            ? {
+                kind: 'institution',
+                name: r.institution.name,
+                slug: r.institution.slug,
+                type: r.institution.type,
+              }
+            : null,
       };
     });
   }

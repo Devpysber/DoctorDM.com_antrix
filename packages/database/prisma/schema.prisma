@@ -248,6 +248,9 @@ model User {
   verificationCodes  VerificationCode[]
   importBatches      ImportBatch[]
   upgradeRequests    UpgradeRequest[]          @relation("UpgradeRequestedBy")
+  salesTerritories   SalesTerritory[]          @relation("SalesTerritoryUser")
+  salesProspects     SalesProspect[]           @relation("SalesProspectOwner")
+  salesActivities    SalesActivity[]
   upgradeDecisions   UpgradeRequest[]          @relation("UpgradeReviewedBy")
   subscriptionsSet   Subscription[]
   enquiryReviews     Enquiry[]
@@ -406,16 +409,18 @@ model State {
 }
 
 model City {
-  id         String     @id @default(uuid()) @db.Uuid
-  stateId    String     @map("state_id") @db.Uuid
-  name       String
+  id               String           @id @default(uuid()) @db.Uuid
+  stateId          String           @map("state_id") @db.Uuid
+  name             String
   /// Globally unique so /locations/[city-slug]/ is unambiguous (e.g. aurangabad-bihar).
-  slug       String     @unique
-  latitude   Decimal?   @db.Decimal(9, 6)
-  longitude  Decimal?   @db.Decimal(9, 6)
-  state      State      @relation(fields: [stateId], references: [id], onDelete: Restrict)
-  localities Locality[]
-  addresses  Address[]
+  slug             String           @unique
+  latitude         Decimal?         @db.Decimal(9, 6)
+  longitude        Decimal?         @db.Decimal(9, 6)
+  state            State            @relation(fields: [stateId], references: [id], onDelete: Restrict)
+  localities       Locality[]
+  addresses        Address[]
+  salesTerritories SalesTerritory[]
+  salesProspects   SalesProspect[]
 
   @@index([stateId])
   @@map("cities")
@@ -531,6 +536,7 @@ model Professional {
   upgradeRequests    UpgradeRequest[]
   enquiries          Enquiry[]
   leads              Lead[]
+  salesProspect      SalesProspect?
 
   @@index([categoryId])
   @@index([recordStatus, visibility])
@@ -707,6 +713,7 @@ model Institution {
   upgradeRequests     UpgradeRequest[]
   enquiries           Enquiry[]
   leads               Lead[]
+  salesProspect       SalesProspect?
 
   @@index([type])
   @@index([recordStatus, visibility])
@@ -1466,6 +1473,11 @@ model Enquiry {
 
 // ───────────────────── Patient callback leads (Book / Get callback) ─────────────────────
 
+enum LeadSource {
+  CALLBACK
+  WHATSAPP
+}
+
 enum LeadStatus {
   NEW
   SPAM
@@ -1475,27 +1487,39 @@ enum LeadStatus {
 /// verified with a one-time SMS code first. Leads on unclaimed listings stay with DoctorDM
 /// (staff admin) and are shown to the owner once a claim is APPROVED. Not a medical record:
 /// `need` is capped at 300 characters and the form asks for no clinical details.
+/// A patient enquiry: "Book / Get callback" on a profile, or the site-wide WhatsApp button.
+/// At most one listing (none for a general WhatsApp support enquiry).
 model Lead {
-  id              String        @id @default(uuid()) @db.Uuid
-  professionalId  String?       @map("professional_id") @db.Uuid
-  institutionId   String?       @map("institution_id") @db.Uuid
-  patientName     String        @map("patient_name")
+  id              String          @id @default(uuid()) @db.Uuid
+  professionalId  String?         @map("professional_id") @db.Uuid
+  institutionId   String?         @map("institution_id") @db.Uuid
+  source          LeadSource      @default(CALLBACK)
+  /// The patient's contact record (one per mobile number).
+  contactId       String?         @map("contact_id") @db.Uuid
+  /// Short code quoted in the WhatsApp message so staff can match a chat to the lead.
+  refCode         String?         @unique @map("ref_code")
+  /// Public page the WhatsApp button was pressed on (path only, no query string).
+  pagePath        String?         @map("page_path")
+  patientName     String          @map("patient_name")
   /// E.164, verified by PhoneOtp before the lead is created.
-  patientPhone    String        @map("patient_phone")
+  patientPhone    String          @map("patient_phone")
   need            String?
-  status          LeadStatus    @default(NEW)
+  status          LeadStatus      @default(NEW)
   /// Null when the lead came in without an SMS code (no SMS provider yet).
-  phoneVerifiedAt DateTime?     @map("phone_verified_at") @db.Timestamptz(6)
-  consentAt       DateTime      @map("consent_at") @db.Timestamptz(6)
-  markedById      String?       @map("marked_by_id") @db.Uuid
-  markedAt        DateTime?     @map("marked_at") @db.Timestamptz(6)
-  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
-  professional    Professional? @relation(fields: [professionalId], references: [id], onDelete: Cascade)
-  institution     Institution?  @relation(fields: [institutionId], references: [id], onDelete: Cascade)
-  markedBy        User?         @relation(fields: [markedById], references: [id], onDelete: SetNull)
+  phoneVerifiedAt DateTime?       @map("phone_verified_at") @db.Timestamptz(6)
+  consentAt       DateTime        @map("consent_at") @db.Timestamptz(6)
+  markedById      String?         @map("marked_by_id") @db.Uuid
+  markedAt        DateTime?       @map("marked_at") @db.Timestamptz(6)
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  professional    Professional?   @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  institution     Institution?    @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  markedBy        User?           @relation(fields: [markedById], references: [id], onDelete: SetNull)
+  contact         PatientContact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
 
   @@index([professionalId, status])
+  @@index([contactId])
+  @@index([source, createdAt])
   @@index([institutionId, status])
   @@index([createdAt])
   @@index([patientPhone, createdAt])
@@ -1515,4 +1539,178 @@ model PhoneOtp {
 
   @@index([phone, createdAt])
   @@map("phone_otps")
+}
+
+// ───────────────────────── Patient contacts, traffic and sales CRM ─────────────────────────
+
+/// A patient who reached DoctorDM through the WhatsApp button or a callback request: one row per
+/// mobile number, grouping all of their enquiries. Not a login, and never holds medical details
+/// (CLAUDE.md rule 6): name, mobile, optional email and counts only.
+model PatientContact {
+  id          String     @id @default(uuid()) @db.Uuid
+  /// E.164 Indian mobile.
+  phone       String     @unique
+  name        String
+  email       String?
+  firstSource LeadSource @map("first_source")
+  leadCount   Int        @default(0) @map("lead_count")
+  lastLeadAt  DateTime?  @map("last_lead_at") @db.Timestamptz(6)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  leads       Lead[]
+
+  @@map("patient_contacts")
+}
+
+/// First-party, cookieless page-view counts per day and page type (no visitor identifiers).
+model SiteTrafficDaily {
+  day      DateTime @db.Date
+  pageType String   @map("page_type")
+  views    Int      @default(0)
+
+  @@id([day, pageType])
+  @@map("site_traffic_daily")
+}
+
+/// Daily results per listing: profile views and WhatsApp button opens. Leads are counted from
+/// the leads table. Used for the "what DoctorDM achieved for you" reports.
+model ListingStatsDaily {
+  day           DateTime @db.Date
+  subjectKind   String   @map("subject_kind")
+  subjectId     String   @map("subject_id") @db.Uuid
+  views         Int      @default(0)
+  whatsappOpens Int      @default(0) @map("whatsapp_opens")
+
+  @@id([day, subjectId])
+  @@index([subjectId, day])
+  @@map("listing_stats_daily")
+}
+
+enum SalesStage {
+  NEW
+  CONTACTED
+  INTERESTED
+  CONVERTED
+  LOST
+  DO_NOT_CONTACT
+}
+
+enum SalesActivityType {
+  CALL
+  WHATSAPP
+  EMAIL
+  NOTE
+  MEETING
+  STAGE_CHANGE
+  ASSIGNED
+  FOLLOW_UP
+  SYSTEM
+}
+
+enum CallOutcome {
+  CONNECTED
+  NO_ANSWER
+  BUSY
+  SWITCHED_OFF
+  WRONG_NUMBER
+  CALL_BACK_LATER
+  INTERESTED
+  NOT_INTERESTED
+}
+
+/// A listing (institution or professional) as a sales prospect for DoctorDM's own team: claim
+/// invitations and Pro upgrades. Never affects search ordering or labels (CLAUDE.md rule 4).
+model SalesProspect {
+  id              String                    @id @default(uuid()) @db.Uuid
+  institutionId   String?                   @unique @map("institution_id") @db.Uuid
+  professionalId  String?                   @unique @map("professional_id") @db.Uuid
+  /// Denormalised from the listing's main address, for city territories.
+  cityId          String?                   @map("city_id") @db.Uuid
+  stage           SalesStage                @default(NEW)
+  ownerId         String?                   @map("owner_id") @db.Uuid
+  nextFollowUpAt  DateTime?                 @map("next_follow_up_at") @db.Timestamptz(6)
+  lastContactedAt DateTime?                 @map("last_contacted_at") @db.Timestamptz(6)
+  lastOutcome     CallOutcome?              @map("last_outcome")
+  contactAttempts Int                       @default(0) @map("contact_attempts")
+  convertedAt     DateTime?                 @map("converted_at") @db.Timestamptz(6)
+  /// CLAIMED (listing claimed its profile) or PRO (paid software plan).
+  conversionType  String?                   @map("conversion_type")
+  /// 0-100 "call this next" score (sales/scoring.ts) and the reasons behind it.
+  score           Int                       @default(0)
+  scoreReasons    Json?                     @map("score_reasons")
+  scoredAt        DateTime?                 @map("scored_at") @db.Timestamptz(6)
+  /// Set when the listing asks not to receive DoctorDM emails.
+  emailOptOutAt   DateTime?                 @map("email_opt_out_at") @db.Timestamptz(6)
+  createdAt       DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  institution     Institution?              @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  professional    Professional?             @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  city            City?                     @relation(fields: [cityId], references: [id], onDelete: SetNull)
+  owner           User?                     @relation("SalesProspectOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  activities      SalesActivity[]
+  enrollments     SalesSequenceEnrollment[]
+
+  @@index([cityId, stage, score])
+  @@index([ownerId, nextFollowUpAt])
+  @@index([stage, score])
+  @@map("sales_prospects")
+}
+
+/// Every call, note, stage change and automation on a prospect: the CRM activity log.
+model SalesActivity {
+  id         String            @id @default(uuid()) @db.Uuid
+  prospectId String            @map("prospect_id") @db.Uuid
+  /// Null for automations and system events.
+  userId     String?           @map("user_id") @db.Uuid
+  type       SalesActivityType
+  outcome    CallOutcome?
+  note       String?
+  meta       Json?
+  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  prospect   SalesProspect     @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  user       User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([prospectId, createdAt])
+  @@index([userId, createdAt])
+  @@index([type, createdAt])
+  @@map("sales_activities")
+}
+
+/// Cities a salesperson works. Two people may share a city.
+model SalesTerritory {
+  userId    String   @map("user_id") @db.Uuid
+  cityId    String   @map("city_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User     @relation("SalesTerritoryUser", fields: [userId], references: [id], onDelete: Cascade)
+  city      City     @relation(fields: [cityId], references: [id], onDelete: Cascade)
+
+  @@id([userId, cityId])
+  @@index([cityId])
+  @@map("sales_territories")
+}
+
+enum SequenceStatus {
+  ACTIVE
+  DONE
+  STOPPED
+}
+
+/// A prospect's place in an automated email sequence (sales/sequences.ts).
+model SalesSequenceEnrollment {
+  id         String         @id @default(uuid()) @db.Uuid
+  prospectId String         @map("prospect_id") @db.Uuid
+  sequence   String
+  step       Int            @default(0)
+  status     SequenceStatus @default(ACTIVE)
+  toEmail    String         @map("to_email")
+  nextRunAt  DateTime       @map("next_run_at") @db.Timestamptz(6)
+  lastSentAt DateTime?      @map("last_sent_at") @db.Timestamptz(6)
+  stopReason String?        @map("stop_reason")
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  prospect   SalesProspect  @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+
+  @@unique([prospectId, sequence])
+  @@index([status, nextRunAt])
+  @@map("sales_sequence_enrollments")
 }

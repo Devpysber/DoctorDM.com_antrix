@@ -390,6 +390,8 @@ export const PERMISSIONS = [
   ['settings.manage', 'Manage site integrations (search consoles, analytics, IndexNow)'],
   ['enquiries.review', 'Screen enquiries from public profiles before they are delivered'],
   ['subscriptions.manage', 'Handle upgrade requests and activate or end subscriptions'],
+  ['sales.work', 'Work the sales CRM: call prospects, log calls, notes and follow-ups'],
+  ['sales.manage', 'Manage the sales team, city territories, automations and the sales dashboard'],
 ] as const;
 
 /** Software plans (PRD 14). Free is implicit (no subscription). No prices here (PRD 14.6). */
@@ -444,6 +446,12 @@ export const ROLES: Record<string, { name: string; permissions: readonly string[
   FINANCE_ADMINISTRATOR: {
     name: 'Finance Administrator',
     permissions: ['finance.read', 'subscriptions.manage'],
+  },
+  /** DoctorDM's own sales team (e.g. one per city group). Migration 20261211090000 adds these. */
+  SALES_EXECUTIVE: { name: 'Sales Executive', permissions: ['sales.work'] },
+  SALES_MANAGER: {
+    name: 'Sales Manager',
+    permissions: ['sales.work', 'sales.manage', 'enquiries.review'],
   },
   COMPLIANCE_REVIEWER: {
     name: 'Compliance Reviewer',

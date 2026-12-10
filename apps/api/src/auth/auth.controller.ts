@@ -1,7 +1,12 @@
 import { Body, Controller, Get, HttpCode, Post, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { loginSchema, oneTimeCodeSchema, registerSchema } from '@doctordm/validation';
+import {
+  changePasswordSchema,
+  loginSchema,
+  oneTimeCodeSchema,
+  registerSchema,
+} from '@doctordm/validation';
 import type { Response } from 'express';
 import { createZodDto } from 'nestjs-zod';
 import { loadEnv } from '../common/config/env';
@@ -12,6 +17,7 @@ import { assertSameOrigin, clientInfo, CurrentAuth, SessionGuard } from './guard
 class RegisterDto extends createZodDto(registerSchema) {}
 class LoginDto extends createZodDto(loginSchema) {}
 class CodeDto extends createZodDto(oneTimeCodeSchema) {}
+class ChangePasswordDto extends createZodDto(changePasswordSchema) {}
 
 function setSessionCookie(res: Response, token: string, expires: Date) {
   res.cookie(SESSION_COOKIE, token, {
@@ -77,6 +83,15 @@ export class AuthController {
   @UseGuards(SessionGuard)
   me(@CurrentAuth() a: AuthContext) {
     return me(a);
+  }
+
+  @Post('password')
+  @HttpCode(200)
+  @UseGuards(SessionGuard)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  async changePassword(@CurrentAuth() a: AuthContext, @Body() body: ChangePasswordDto) {
+    await this.auth.changePassword(a, body);
+    return { ok: true };
   }
 
   @Post('email/verify')

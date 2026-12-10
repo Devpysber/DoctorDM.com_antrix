@@ -23,6 +23,8 @@ import { Disclaimer, ProfileSection, ReportIncorrect } from '@/components/profil
 import { SampleTag } from '@/components/sample-tag';
 import { acceptsEnquiries, getProfessional, leadCount } from '@/lib/directory';
 import { CallbackButton } from '@/components/callback-button';
+import { WhatsAppInlineButton, WhatsAppListingMarker } from '@/components/whatsapp-button';
+import { getWhatsAppEnabled } from '@/lib/sales-settings';
 import { LeadsWaiting } from '@/components/claim-hook';
 import { EnquiryForm } from '@/components/enquiry-form';
 import { professionalJsonLd } from '@/lib/jsonld';
@@ -74,9 +76,10 @@ export default async function ProfessionalPage({ params }: Props) {
   const p = await getProfessional((await params).slug);
   if (!p) notFound();
   const { name, isSample } = splitSampleName(p.fullName);
-  const [enquiries, leads] = await Promise.all([
+  const [enquiries, leads, whatsapp] = await Promise.all([
     acceptsEnquiries({ professionalId: p.id }),
     p.isClaimed ? 0 : leadCount({ professionalId: p.id }),
+    getWhatsAppEnabled(),
   ]);
   const checks = p.registrations.flatMap((r) =>
     r.verificationRecords
@@ -168,6 +171,8 @@ export default async function ProfessionalPage({ params }: Props) {
               name={name}
               className="hidden sm:inline-flex"
             />
+            <WhatsAppListingMarker kind="professional" slug={p.slug} name={name} />
+            {whatsapp && <WhatsAppInlineButton className="hidden sm:inline-flex" />}
             {!p.isClaimed && (
               <Button variant="outline" asChild>
                 <Link href={`/claim-profile/?profile=${p.slug}`}>

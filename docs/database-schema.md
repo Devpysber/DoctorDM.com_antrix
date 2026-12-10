@@ -61,7 +61,7 @@ In words:
   the reviewer and an optional expiry. Public labels are derived from these rows. `verification_events` is the
   append-only history of claim and verification status changes.
 
-## Tables by domain (56)
+## Tables by domain (63)
 
 | Domain                  | Tables                                                                                                                                                                                                                                |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -71,7 +71,8 @@ In words:
 | Institutions            | `institutions`, `institution_identifiers`, `institution_branches`, `departments`, `institution_departments`, `facilities`, `institution_facilities`, `professional_institutions`                                                      |
 | Claims and verification | `claims`, `claim_documents`, `verification_sources`, `verification_records`, `verification_events`, `profile_change_requests`, `information_reports`                                                                                  |
 | Provenance and quality  | `data_sources`, `record_sources`, `duplicate_candidates`, `record_merges`, `slug_redirects`, `import_batches`, `import_rows`                                                                                                          |
-| Plans and enquiries     | `plans`, `subscriptions`, `upgrade_requests`, `enquiries`, `leads`, `phone_otps`                                                                                                                                                      |
+| Plans and enquiries     | `plans`, `subscriptions`, `upgrade_requests`, `enquiries`, `leads`, `phone_otps`, `patient_contacts`                                                                                                                                  |
+| Sales and traffic       | `sales_prospects`, `sales_activities`, `sales_territories`, `sales_sequence_enrollments`, `site_traffic_daily`, `listing_stats_daily`                                                                                                 |
 | Governance              | `audit_logs`, `consent_records`, `privacy_requests`, `support_tickets`, `notifications`, `system_settings`                                                                                                                            |
 
 Deferred to later milestones: payments and invoices (Razorpay, PRD part 15), content/articles, reviews. Plans never affect search ordering.
@@ -146,6 +147,34 @@ These are hand-written in the first migration and covered by `packages/database/
 - `phone_otps`: anonymous one-time SMS codes. Salted SHA-256 hash only, 10-minute expiry, 5 attempts, at most
   3 codes per number per 15 minutes; a new code voids older unused ones.
 
+### WhatsApp leads, traffic and the sales CRM (migration `20261211090000_sales_crm_whatsapp_leads`)
+
+- `leads` gains `source` (`CALLBACK` or `WHATSAPP`), `contact_id`, `ref_code` (unique, e.g. `DDM-7K3QX9`,
+  quoted in the patient's WhatsApp message) and `page_path`. A lead now names **at most** one listing
+  (`leads_at_most_one_subject_chk`): a WhatsApp enquiry from a non-listing page has none. Callback leads must
+  still name one (`leads_callback_has_subject_chk`).
+- `patient_contacts`: one row per patient mobile (`phone` unique, E.164 check), name, optional email,
+  `first_source`, `lead_count`, `last_lead_at`. Every callback and WhatsApp lead links to it. Not a login and
+  never clinical (rule 6).
+- `site_traffic_daily (day, page_type, views)` and `listing_stats_daily (day, subject_kind, subject_id, views,
+whatsapp_opens)`: first-party, cookieless counters (IST days). No IP, user agent or visitor id is stored.
+  `subject_id` has no foreign key so counts survive a listing merge or deletion.
+- `sales_prospects`: exactly one listing per row (CHECK), unique per institution and per professional;
+  `city_id` (from the main branch address, for territories), `stage` (`NEW`, `CONTACTED`, `INTERESTED`,
+  `CONVERTED`, `LOST`, `DO_NOT_CONTACT`), `owner_id`, `next_follow_up_at`, `last_contacted_at`, `last_outcome`,
+  `contact_attempts`, `converted_at`, `conversion_type` (`CLAIMED`, `PRO`, `SALES`), `score` (0 to 100, CHECK)
+  with `score_reasons`, and `email_opt_out_at`. Internal to the sales team: never used in search ordering or
+  labels (rule 4).
+- `sales_activities`: append-only CRM log (call with outcome, WhatsApp, email, meeting, note, stage change,
+  assignment, system events such as a new patient enquiry or a conversion). `user_id` is null for automations.
+  Stage and owner changes are also written to `audit_logs`.
+- `sales_territories (user_id, city_id)`: the cities a salesperson works; two people may share a city.
+- `sales_sequence_enrollments`: a prospect's place in an automated email sequence (`CLAIM_INVITE`,
+  `MONTHLY_RESULTS`), unique per prospect and sequence.
+- Reference rows added by the migration itself (the live database is not re-seeded): permissions
+  `sales.work` and `sales.manage`; roles `SALES_EXECUTIVE` (`sales.work`) and `SALES_MANAGER` (`sales.work`,
+  `sales.manage`, `enquiries.review`); the super administrator gets both permissions.
+
 ## Sample data
 
 `pnpm db:seed` loads reference data (categories, authorities, qualifications, specialties, departments, facilities,
@@ -177,6 +206,10 @@ imported row that neither side has confirmed (shown publicly as "not yet confirm
 `system_settings` holds JSON values by key. `seo.integrations` holds the search integrations staff set on
 `/admin/seo/` (verification codes, GA4 and Clarity IDs, IndexNow and AI-crawler switches; all public values).
 `seo.indexnow` holds the IndexNow key and the last submission's time and result. See `docs/seo.md`.
+`sales.settings` holds the DoctorDM WhatsApp number and the automation switches (managers edit them on
+`/admin/sales/settings/`); `sales.secret` the key that signs unsubscribe links; `sales.automations.lease` and
+`sales.automations.state` let only one process run the sales automations and remember the last scoring and
+digest.
 
 ## Changing the schema
 

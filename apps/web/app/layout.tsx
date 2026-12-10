@@ -8,6 +8,8 @@ import { SampleDataNotice } from '@/components/sample-tag';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
 import { organizationJsonLd, websiteJsonLd } from '@/lib/jsonld';
+import { PageBeacon, WhatsAppButton } from '@/components/whatsapp-button';
+import { getWhatsAppEnabled } from '@/lib/sales-settings';
 import { getSeoSettings } from '@/lib/seo-settings';
 import { indexingAllowed, SITE_DESCRIPTION, SITE_NAME, SITE_URL, openGraph } from '@/lib/site';
 import './globals.css';
@@ -47,6 +49,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const showSampleNotice = !indexingAllowed();
   const seo = await getSeoSettings();
+  const whatsapp = await getWhatsAppEnabled();
   return (
     <html lang="en-IN" className={`${body.variable} ${display.variable}`}>
       <body className="flex min-h-screen flex-col antialiased">
@@ -64,6 +67,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <SiteFooter />
         <JsonLd data={[organizationJsonLd(), websiteJsonLd()]} />
         <Analytics ga4Id={seo.ga4MeasurementId} clarityId={seo.clarityProjectId} />
+        <WhatsAppButton enabled={whatsapp} />
+        <PageBeacon />
         <CookieConsent />
       </body>
     </html>

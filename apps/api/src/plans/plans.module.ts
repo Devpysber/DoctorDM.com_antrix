@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { SalesModule } from '../sales/sales.module';
 import {
   LeadsAdminController,
   LeadsController,
@@ -14,6 +15,7 @@ import {
 import { PlansService } from './plans.service';
 
 @Module({
+  imports: [SalesModule],
   controllers: [
     PlanDashboardController,
     EnquiriesController,

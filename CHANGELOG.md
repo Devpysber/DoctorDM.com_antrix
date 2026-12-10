@@ -3,6 +3,25 @@
 All notable changes to DoctorDM 2.0 are recorded here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow milestones until the first release.
 
+## [Unreleased] — WhatsApp leads and sales CRM
+
+### Added
+
+- **WhatsApp button on every public page** (hidden until staff save DoctorDM's WhatsApp number). The visitor leaves a name, mobile, optional email and need; DoctorDM creates or updates their patient contact and a lead for the listing they were viewing (or a general enquiry), then opens WhatsApp with a message quoting the listing and a reference code (`DDM-…`). Profiles also get a WhatsApp button next to "Book / Get callback". Free click-to-chat today; the official WhatsApp Business (Meta Cloud) API plugs in through `WHATSAPP_*` variables (sending adapter and signed webhook included).
+- **Patient contacts**: every callback and WhatsApp lead now links to one contact per mobile number.
+- **First-party traffic counts**: cookieless daily page views per page type and per listing, plus WhatsApp clicks per listing. Bots and private pages are not counted.
+- **Sales CRM** (Admin → Sales): every hospital, clinic and doctor is a prospect. "My day" shows today's numbers, the next 5 calls with the reason for each, and follow-ups due. Prospects list with filters (mine, not owned, due, never called, city, stage). Prospect page with what DoctorDM achieved for the listing, contacts, a call/WhatsApp/email/meeting/note log with outcomes, stage and follow-up, a WhatsApp pitch draft, the activity log and (for managers) reassignment. Whoever logs the first call on a listing owns it.
+- **Team & cities**: managers add salespeople (a one-time password is shown once; they change it on their account page) and assign cities, overlaps allowed. Roles `SALES_EXECUTIVE` and `SALES_MANAGER`, permissions `sales.work` and `sales.manage`.
+- **Sales dashboard**: page views, profile views, WhatsApp clicks, enquiries by source per day, results per listing, cities, pipeline, conversions by month and each salesperson's calls, follow-ups and conversions.
+- **Lead scoring**: an explainable 0 to 100 score from patient enquiries, views, WhatsApp clicks, follow-ups due, call history and listing facts. Optional AI (any OpenAI-compatible API such as Groq's free tier with Llama 3.3 70B: `AI_API_BASE_URL`, `AI_API_KEY`, `AI_MODEL`) picks each person's next 5 from their top 20 and writes the reason and an opening line, and polishes WhatsApp drafts. The AI sees listing names, cities and counts only.
+- **Automations** (every 10 minutes, one process at a time): prospects for new listings, conversions recorded when a listing claims its profile or goes Pro, hourly rescoring, a 9 am digest email to each salesperson, and two email sequences that are off until switched on (claim invitation for unclaimed listings with patient enquiries; monthly results report for claimed listings), with a daily cap and a working unsubscribe page.
+- Change password on the account page (`POST /auth/password`).
+- Privacy page: WhatsApp chat and visit counts.
+
+### Changed
+
+- Admin → "Callback leads" is now "Patient leads" and shows the source, reference and general WhatsApp enquiries.
+
 ## [Unreleased] — Patient callback leads
 
 ### Added
