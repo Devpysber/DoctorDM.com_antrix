@@ -38,6 +38,20 @@ export default function PrivacyPage() {
           with the mobile number you used.
         </li>
       </ul>
+      <h2 id="whatsapp">WhatsApp chat</h2>
+      <p>
+        Before the WhatsApp button opens a chat with DoctorDM, we ask for your name, mobile number,
+        optionally your email, and what you need. We keep these as a contact record so our team can
+        help you, and link them to the listing you were viewing. The same choices as for callback
+        requests apply. Your conversation itself happens in WhatsApp, under WhatsApp&rsquo;s own
+        terms.
+      </p>
+      <h2 id="visit-counts">Visit counts</h2>
+      <p>
+        DoctorDM counts how many times each public page is viewed, to show listings what DoctorDM
+        did for them. These counts use no cookies and store no IP address or identifier: only the
+        page, the day and the total.
+      </p>
       <p>
         DoctorDM does not provide medical advice or emergency services. In an emergency call 112.
       </p>

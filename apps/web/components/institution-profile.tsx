@@ -22,6 +22,8 @@ import { DirectionsButton, ShowPhone } from '@/components/contact-actions';
 import { SampleTag } from '@/components/sample-tag';
 import { acceptsEnquiries, getInstitution, leadCount, type InstitutionKind } from '@/lib/directory';
 import { CallbackButton } from '@/components/callback-button';
+import { WhatsAppInlineButton, WhatsAppListingMarker } from '@/components/whatsapp-button';
+import { getWhatsAppEnabled } from '@/lib/sales-settings';
 import { LeadsWaiting } from '@/components/claim-hook';
 import { EnquiryForm } from '@/components/enquiry-form';
 import { institutionJsonLd } from '@/lib/jsonld';
@@ -74,9 +76,10 @@ export async function InstitutionProfile({ slug, kind }: { slug: string; kind: I
   const i = await getInstitution(slug, kind);
   if (!i) notFound();
   const { name, isSample } = splitSampleName(i.name);
-  const [enquiries, leads] = await Promise.all([
+  const [enquiries, leads, whatsapp] = await Promise.all([
     acceptsEnquiries({ institutionId: i.id }),
     i.isClaimed ? 0 : leadCount({ institutionId: i.id }),
+    getWhatsAppEnabled(),
   ]);
   const checks = i.branches.flatMap((b) =>
     b.verificationRecords.filter((v) => v.result === 'CONFIRMED'),
@@ -150,6 +153,8 @@ export async function InstitutionProfile({ slug, kind }: { slug: string; kind: I
           </div>
           <div className="hidden flex-wrap gap-2 sm:mt-6 sm:flex">
             <CallbackButton subjectType="institution" slug={i.slug} name={name} />
+            <WhatsAppListingMarker kind="institution" slug={i.slug} name={name} />
+            {whatsapp && <WhatsAppInlineButton />}
             {hasPhone && <ShowPhone kind="institution" slug={i.slug} label="Call" />}
             {directions && <DirectionsButton href={directions} />}
           </div>

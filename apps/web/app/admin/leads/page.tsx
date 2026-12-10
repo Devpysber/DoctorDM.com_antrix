@@ -20,12 +20,17 @@ type Row = {
   markedBy: string | null;
   isClaimed: boolean;
   listingLeadCount: number;
-  subject: QueueSubject;
+  source: 'CALLBACK' | 'WHATSAPP';
+  refCode: string | null;
+  pagePath: string | null;
+  /** Null for a WhatsApp enquiry from a page that is not a listing. */
+  subject: QueueSubject | null;
 };
 
 const FILTERS = [
   ['unclaimed', 'Unclaimed listings'],
   ['claimed', 'Claimed listings'],
+  ['general', 'General WhatsApp'],
   ['all', 'All'],
   ['spam', 'Spam'],
 ] as const;
@@ -34,8 +39,8 @@ export default function LeadsQueue() {
   return (
     <AdminQueue<Row>
       path="/admin/leads"
-      title="Callback leads"
-      intro="Patients who pressed “Book / Get callback”. Until an SMS provider is set up, numbers are not verified: call to confirm, and mark fakes as spam. Leads on unclaimed listings stay with DoctorDM: call the patient to help them book, and use the count to invite the listing to claim. Claimed listings see their leads in their dashboard. Mark spam to hide a lead everywhere."
+      title="Patient leads"
+      intro="Patients who pressed “Book / Get callback” or the WhatsApp button. WhatsApp leads carry a reference (DDM-…) that appears in the patient's first WhatsApp message. Until an SMS provider is set up, numbers are not verified: call to confirm, and mark fakes as spam. Leads on unclaimed listings stay with DoctorDM: call the patient to help them book, and use the count to invite the listing to claim. Claimed listings see their leads in their dashboard. Mark spam to hide a lead everywhere."
       filters={FILTERS}
       render={(r, reload) => <LeadCard row={r} onChanged={reload} />}
     />
@@ -43,7 +48,7 @@ export default function LeadsQueue() {
 }
 
 /** The ready-to-send invitation for an unclaimed listing, quoting its lead count. */
-function outreachMessage(row: Row) {
+function outreachMessage(row: Row & { subject: QueueSubject }) {
   const { name } = splitSampleName(row.subject.name);
   const n = row.listingLeadCount;
   const claim =
@@ -72,7 +77,8 @@ function LeadCard({ row, onChanged }: { row: Row; onChanged: () => void }) {
   }
 
   async function copy() {
-    await navigator.clipboard.writeText(outreachMessage(row));
+    if (!row.subject) return;
+    await navigator.clipboard.writeText(outreachMessage({ ...row, subject: row.subject }));
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }
@@ -82,10 +88,19 @@ function LeadCard({ row, onChanged }: { row: Row; onChanged: () => void }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-primary">
-            {row.isClaimed ? 'Claimed listing' : 'Unclaimed listing'} · {row.listingLeadCount} lead
-            {row.listingLeadCount === 1 ? '' : 's'}
+            {row.source === 'WHATSAPP' ? 'WhatsApp' : 'Callback'}
+            {row.refCode && ` ${row.refCode}`} ·{' '}
+            {row.subject
+              ? `${row.isClaimed ? 'Claimed listing' : 'Unclaimed listing'} · ${row.listingLeadCount} lead${row.listingLeadCount === 1 ? '' : 's'}`
+              : 'General enquiry'}
           </p>
-          <SubjectLink s={row.subject} />
+          {row.subject ? (
+            <SubjectLink s={row.subject} />
+          ) : (
+            <p className="text-lg font-semibold">
+              Not about one listing{row.pagePath ? ` (from ${row.pagePath})` : ''}
+            </p>
+          )}
         </div>
         <p className="text-sm text-muted-foreground">Received {formatDateString(row.createdAt)}</p>
       </div>
@@ -115,7 +130,7 @@ function LeadCard({ row, onChanged }: { row: Row; onChanged: () => void }) {
         <div className="mt-4 space-y-3">
           <FormError message={error} />
           <div className="flex flex-wrap gap-2">
-            {!row.isClaimed && (
+            {row.subject && !row.isClaimed && (
               <Button onClick={() => void copy()}>
                 {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
                 {copied ? 'Copied' : 'Copy claim invitation'}

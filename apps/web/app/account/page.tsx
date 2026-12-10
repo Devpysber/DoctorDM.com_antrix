@@ -3,10 +3,11 @@
 import { Button, Card } from '@doctordm/ui';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
+import { Field, FormError, TextInput } from '@/components/form';
 import { ChangeEmail } from '@/components/change-email';
 import { StatusPill } from '@/components/status-pill';
-import { api, getMe, type Me } from '@/lib/client-api';
+import { ApiError, api, fieldErrors, getMe, type Me } from '@/lib/client-api';
 import { splitSampleName } from '@/lib/format';
 
 type ClaimRow = {
@@ -57,6 +58,11 @@ export default function AccountPage() {
           {isStaff && (
             <Button asChild variant="secondary">
               <Link href="/admin/claims/">Claim review queue</Link>
+            </Button>
+          )}
+          {me.permissions.includes('sales.work') && (
+            <Button asChild variant="secondary">
+              <Link href="/admin/crm/">Sales CRM</Link>
             </Button>
           )}
           {me.permissions.includes('profile_changes.review') && (
@@ -120,6 +126,71 @@ export default function AccountPage() {
           </ul>
         )}
       </Card>
+      <ChangePassword />
     </div>
+  );
+}
+
+function ChangePassword() {
+  const [form, setForm] = useState({ currentPassword: '', newPassword: '' });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [fields, setFields] = useState<Record<string, string>>({});
+  const [done, setDone] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setFields({});
+    try {
+      await api('/auth/password', { method: 'POST', json: form });
+      setForm({ currentPassword: '', newPassword: '' });
+      setDone(true);
+    } catch (err) {
+      setFields(fieldErrors(err));
+      setError(err instanceof ApiError ? err.message : 'Could not change the password.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card className="p-6">
+      <h2 className="text-lg font-semibold">Change password</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Signs you out everywhere else. If you were given a one-time password, change it here.
+      </p>
+      <form
+        onSubmit={submit}
+        className="mt-4 grid max-w-xl gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+      >
+        <Field label="Current password" error={fields.currentPassword}>
+          <TextInput
+            type="password"
+            autoComplete="current-password"
+            value={form.currentPassword}
+            onChange={(e) => setForm({ ...form, currentPassword: e.target.value })}
+            required
+          />
+        </Field>
+        <Field label="New password" error={fields.newPassword} hint="At least 10 characters">
+          <TextInput
+            type="password"
+            autoComplete="new-password"
+            value={form.newPassword}
+            onChange={(e) => setForm({ ...form, newPassword: e.target.value })}
+            required
+          />
+        </Field>
+        <Button type="submit" disabled={busy}>
+          {busy ? 'Saving…' : 'Change'}
+        </Button>
+      </form>
+      <div className="mt-3">
+        <FormError message={error} />
+        {done && <p className="text-sm text-emerald-700">Password changed.</p>}
+      </div>
+    </Card>
   );
 }

@@ -13,6 +13,7 @@ import { ImportsModule } from './imports/imports.module';
 import { MailModule } from './mail/mail.module';
 import { PlansModule } from './plans/plans.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { SalesModule } from './sales/sales.module';
 import { SeoModule } from './seo/seo.module';
 import { SmsModule } from './sms/sms.module';
 
@@ -36,6 +37,7 @@ import { SmsModule } from './sms/sms.module';
     ImportsModule,
     InstitutionsModule,
     PlansModule,
+    SalesModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },

@@ -123,7 +123,11 @@ async function startApi() {
   const { PrismaService } = apiRequire('./dist/prisma/prisma.service.js');
 
   const env = loadEnv();
-  const nest = await NestFactory.create(AppModule, { logger: ['error', 'warn', 'log'] });
+  const nest = await NestFactory.create(AppModule, {
+    logger: ['error', 'warn', 'log'],
+    // Raw request bodies for the WhatsApp webhook signature check.
+    rawBody: true,
+  });
   configureApp(nest, env);
   if (env.SWAGGER_ENABLED) mountSwagger(nest);
   await nest.init();

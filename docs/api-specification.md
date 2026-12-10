@@ -125,10 +125,42 @@ Public pages never include phone numbers (HTML or JSON-LD); anonymous visitors u
 
 ### Patient callback leads ("Book / Get callback")
 
-| Method | Path                            | Description                                                                                                                                             |
-| ------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| POST   | `/api/v1/leads/otp`             | Public (3/min per IP, 3 per number per 15 min): `phone`. Sends a 6-digit SMS code                                                                       |
-| POST   | `/api/v1/leads`                 | Public (5/min): `subjectType`, `slug`, `name`, `phone`, `need?` (≤300), `code`, `consent: true`. Any public listing. Emails the listing managers a link |
-| GET    | `/api/v1/me/{kind}/{id}/leads`  | `{ leads }`: non-spam leads. Same access as enquiries, free on every plan                                                                               |
-| GET    | `/api/v1/admin/leads?status=`   | `enquiries.review`. `unclaimed` (default), `claimed`, `all`, `spam`; each row has `isClaimed` and `listingLeadCount` for claim outreach                 |
-| POST   | `/api/v1/admin/leads/{id}/spam` | `enquiries.review`: hide a lead everywhere (audited)                                                                                                    |
+| Method | Path                            | Description                                                                                                                                                                                                     |
+| ------ | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/api/v1/leads/otp`             | Public (3/min per IP, 3 per number per 15 min): `phone`. Sends a 6-digit SMS code                                                                                                                               |
+| POST   | `/api/v1/leads`                 | Public (5/min): `subjectType`, `slug`, `name`, `phone`, `need?` (≤300), `code`, `consent: true`. Any public listing. Emails the listing managers a link                                                         |
+| GET    | `/api/v1/me/{kind}/{id}/leads`  | `{ leads }`: non-spam leads. Same access as enquiries, free on every plan                                                                                                                                       |
+| GET    | `/api/v1/admin/leads?status=`   | `enquiries.review`. `unclaimed` (default), `claimed`, `general` (WhatsApp, no listing), `all`, `spam`; rows carry `source`, `refCode`, `isClaimed`, `listingLeadCount`; `subject` is null for general enquiries |
+| POST   | `/api/v1/admin/leads/{id}/spam` | `enquiries.review`: hide a lead everywhere (audited)                                                                                                                                                            |
+
+### WhatsApp button, traffic and email opt-out (public)
+
+| Method   | Path                        | Description                                                                                                                                                                                                                                                                  |
+| -------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST     | `/api/v1/whatsapp/leads`    | 5/min, same-origin: `subjectType?`, `slug?`, `name`, `phone`, `email?`, `need?` (≤300), `pagePath?`, `consent: true`. Creates or updates the patient contact and a `WHATSAPP` lead; returns `{ ref, url }` (a wa.me link). 503 until a number is saved; 5 per number per day |
+| POST     | `/api/v1/track`             | 60/min, same-origin, 204: `path`, `event` (`view` or `whatsapp_open`). Cookieless counters; bots and private pages are ignored                                                                                                                                               |
+| POST     | `/api/v1/sales/unsubscribe` | `token` from an automated email: stops all DoctorDM emails to that listing                                                                                                                                                                                                   |
+| GET/POST | `/api/v1/whatsapp/webhook`  | Official WhatsApp (Meta Cloud) API: verification and incoming messages, signed with `WHATSAPP_APP_SECRET`. 404 until configured                                                                                                                                              |
+
+### Sales CRM (`sales.work`; managers with `sales.manage` see every city)
+
+| Method | Path                                      | Description                                                                                                                      |
+| ------ | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/v1/sales/me`                        | Today's calls, follow-ups due, open prospects, conversions, cities                                                               |
+| GET    | `/api/v1/sales/next-calls?ai=1`           | `{ source: 'ai' or 'rules', picks }`: the next 5 calls with `why` (and `opener` from AI)                                         |
+| GET    | `/api/v1/sales/prospects`                 | `view` (`all`, `open`, `mine`, `due`, `never_called`), `cityId?`, `stage?`, `kind?`, `q?`, `page`. 25 per page, best score first |
+| GET    | `/api/v1/sales/prospects/{id}`            | Listing contacts, results (views, WhatsApp clicks, enquiry counts; no patient details), activity log, sequences                  |
+| POST   | `/api/v1/sales/prospects/{id}/activities` | `type` (`CALL` needs `outcome`, `NOTE` needs `note`), `note?`, `stage?`, `nextFollowUpAt?` (ISO or null). First caller owns it   |
+| GET    | `/api/v1/sales/prospects/{id}/pitch`      | WhatsApp message quoting the listing's results, and a wa.me link to the listing's mobile                                         |
+| GET    | `/api/v1/sales/cities`                    | Cities with prospects, and who covers each                                                                                       |
+| POST   | `/api/v1/sales/prospects/{id}/assign`     | `sales.manage`: `ownerId` (a sales user) or null                                                                                 |
+| GET    | `/api/v1/sales/dashboard?days=`           | `sales.manage`: 7, 30 or 90 days of traffic, enquiries, results per listing, cities, pipeline, conversions, team                 |
+| GET    | `/api/v1/sales/team`                      | `sales.manage`: members with cities and 7/30-day numbers                                                                         |
+| POST   | `/api/v1/sales/team`                      | `sales.manage` + `users.manage_roles`: `email`, `fullName`, `role`. New logins get a one-time password, returned once            |
+| DELETE | `/api/v1/sales/team/{userId}`             | `sales.manage` + `users.manage_roles`: revoke sales roles; their open prospects return to the pool                               |
+| PUT    | `/api/v1/sales/team/{userId}/cities`      | `sales.manage`: `cityIds` (replaces the list)                                                                                    |
+| GET    | `/api/v1/sales/settings`                  | `sales.manage`: settings plus whether AI and the official WhatsApp API are configured (never their keys)                         |
+| PUT    | `/api/v1/sales/settings`                  | `sales.manage`: `whatsappNumber`, `claimInviteSequence`, `monthlyResultsSequence`, `dailyDigest`, `dailyEmailCap`                |
+| POST   | `/api/v1/sales/automations/run`           | `sales.manage`: sync prospects, record conversions, rescore, run sequences now                                                   |
+
+`POST /api/v1/auth/password` (`currentPassword`, `newPassword`) changes the signed-in user's password and signs out their other sessions.

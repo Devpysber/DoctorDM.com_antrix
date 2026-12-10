@@ -28,7 +28,7 @@ import { LeadsService } from './leads.service';
 class LeadOtpDto extends createZodDto(leadOtpSchema) {}
 class LeadDto extends createZodDto(leadSchema) {}
 class LeadQueueQuery extends createZodDto(
-  z.object({ status: z.enum(['unclaimed', 'claimed', 'spam', 'all']).optional() }),
+  z.object({ status: z.enum(['unclaimed', 'claimed', 'general', 'spam', 'all']).optional() }),
 ) {}
 
 const uuid = (v: string) => {
