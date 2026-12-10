@@ -3,6 +3,12 @@
 All notable changes to DoctorDM 2.0 are recorded here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow milestones until the first release.
 
+## [Unreleased] — Contact details behind login
+
+### Changed
+
+- Phone numbers and Directions on doctor, clinic and hospital cards and profiles are only for signed-in visitors. Anonymous visitors see "Show number" and "Directions" buttons that open the login page ("Log in or create a free account to see phone numbers and directions"), and "Book / Get callback" stays open to everyone. Phone numbers are no longer in page HTML or JSON-LD (`telephone` removed); signed-in visitors get them from `GET /api/v1/contact/{institution|professional}/{slug}`. Addresses stay public.
+
 ## [Unreleased] — Real email and email change
 
 ### Added

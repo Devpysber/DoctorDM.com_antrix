@@ -1,6 +1,6 @@
 import { Button, Card, Chip, VerificationBadge, cn } from '@doctordm/ui';
 import type { VerificationLabel } from '@doctordm/shared';
-import { Building2, GraduationCap, MapPin, Navigation, Phone } from 'lucide-react';
+import { Building2, GraduationCap, MapPin } from 'lucide-react';
 import Link from 'next/link';
 import type { ProfessionalCardData } from '@/lib/directory';
 import {
@@ -11,6 +11,7 @@ import {
   splitSampleName,
   yearsSinceFirstQualification,
 } from '@/lib/format';
+import { DirectionsButton, ShowPhone } from './contact-actions';
 import { SampleTag } from './sample-tag';
 
 /**
@@ -30,7 +31,7 @@ export function ProfessionalCard({
   const since = yearsSinceFirstQualification(p.qualifications);
   const aff = p.affiliations[0];
   const place = aff?.branch?.address;
-  const phone = aff?.branch?.phone;
+  const phone = Boolean(aff?.branch?.phone);
   const row = layout === 'row';
   const href = professionalHref(p.slug);
 
@@ -121,27 +122,24 @@ export function ProfessionalCard({
           <Link href={href}>View profile</Link>
         </Button>
         {place && (
-          <Button variant="outline" className="flex-1 sm:flex-none" asChild>
-            <a
-              href={directionsHref([
-                place.line1,
-                place.locality?.name,
-                place.city.name,
-                place.postalCode,
-              ])}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <Navigation className="h-4 w-4" /> Directions
-            </a>
-          </Button>
+          <DirectionsButton
+            href={directionsHref([
+              place.line1,
+              place.locality?.name,
+              place.city.name,
+              place.postalCode,
+            ])}
+            className="flex-1 sm:flex-none"
+          />
         )}
         {phone && (
-          <Button variant="ghost" className="flex-1 sm:flex-none" asChild>
-            <a href={`tel:${phone.replace(/\s+/g, '')}`}>
-              <Phone className="h-4 w-4" /> Call clinic
-            </a>
-          </Button>
+          <ShowPhone
+            kind="professional"
+            slug={p.slug}
+            label="Call clinic"
+            variant="ghost"
+            className="flex-1 sm:flex-none"
+          />
         )}
       </div>
     </Card>
