@@ -450,10 +450,17 @@ export const leadSchema = z.object({
     .max(300, 'Keep it under 300 characters')
     .optional()
     .transform((v) => v || undefined),
+  /** Required only when SMS verification is on (LEAD_PHONE_VERIFICATION=sms). */
   code: z
-    .string()
-    .trim()
-    .regex(/^\d{6}$/, 'Enter the 6-digit code'),
+    .union([
+      z.literal(''),
+      z
+        .string()
+        .trim()
+        .regex(/^\d{6}$/, 'Enter the 6-digit code'),
+    ])
+    .optional()
+    .transform((v) => v || undefined),
   consent: z.literal(true, { error: 'Please confirm to request a callback' }),
   /** Honeypot: real visitors never see or fill this field. */
   website: z.string().max(200).optional(),

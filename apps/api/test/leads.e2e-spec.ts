@@ -68,6 +68,7 @@ describe('Patient callback leads (e2e)', () => {
   const mine = `/api/v1/me/institutions/`;
 
   beforeAll(async () => {
+    process.env.LEAD_PHONE_VERIFICATION = 'sms';
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
     configureApp(app, loadEnv());
@@ -87,6 +88,7 @@ describe('Patient callback leads (e2e)', () => {
   });
 
   afterAll(async () => {
+    delete process.env.LEAD_PHONE_VERIFICATION;
     await db.$disconnect();
     await app.close();
   });
@@ -209,5 +211,36 @@ describe('Patient callback leads (e2e)', () => {
     await expect(
       db.lead.create({ data: { ...base, institutionId: clinic.id, patientPhone: '12345' } }),
     ).rejects.toThrow();
+  });
+  describe('without an SMS provider (LEAD_PHONE_VERIFICATION=off)', () => {
+    beforeAll(() => {
+      process.env.LEAD_PHONE_VERIFICATION = 'off';
+    });
+    afterAll(() => {
+      process.env.LEAD_PHONE_VERIFICATION = 'sms';
+    });
+
+    it('skips the code, saves the lead unverified and flags it for staff', async () => {
+      const p = phone();
+      const otp = await http().post('/api/v1/leads/otp').send({ phone: p }).expect(202);
+      expect(otp.body).toEqual({ status: 'skipped' });
+      expect(await db.phoneOtp.count({ where: { phone: e164(p) } })).toBe(0);
+      const ok = await http()
+        .post('/api/v1/leads')
+        .send(lead(p, '', { code: undefined }))
+        .expect(202);
+      const row = await db.lead.findUniqueOrThrow({ where: { id: ok.body.id } });
+      expect(row.phoneVerifiedAt).toBeNull();
+      const queue = await http().get('/api/v1/admin/leads?status=all').set('Cookie', support);
+      expect(queue.body.find((r: { id: string }) => r.id === row.id)).toMatchObject({
+        phoneVerified: false,
+      });
+    });
+
+    it('limits unverified requests from one number to three a day', async () => {
+      const p = phone();
+      for (let i = 0; i < 3; i++) await http().post('/api/v1/leads').send(lead(p, '')).expect(202);
+      await http().post('/api/v1/leads').send(lead(p, '')).expect(429);
+    });
   });
 });

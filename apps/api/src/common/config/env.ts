@@ -23,6 +23,11 @@ const envSchema = z.object({
    * for IndexNow. Leave unset in development so nothing is ever submitted to search engines.
    */
   SITE_URL: z.url().optional(),
+  /**
+   * How callback leads confirm the patient's mobile. `off` (default until an SMS provider is set
+   * up): no code; leads are saved unverified and staff confirm them by phone. `sms`: one-time code.
+   */
+  LEAD_PHONE_VERIFICATION: z.enum(['off', 'sms']).default('off'),
   SWAGGER_ENABLED: z
     .enum(['true', 'false'])
     .default('true')

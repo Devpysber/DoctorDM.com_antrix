@@ -11,7 +11,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Leads on unclaimed listings stay with DoctorDM: staff see them at Admin → Callback leads with the listing's lead count and a "Copy claim invitation" message ("3 patients asked for a callback from you on DoctorDM. Claim your free profile to see …"). Staff can mark spam.
 - Unclaimed profiles and their claim pages show "N patients asked for a callback here. Claim this profile to see their requests."
 - Once a claim is approved, the listing's owners see every callback request (name, number, reason) on their dashboard Enquiries page, free on every plan, and get an email (without patient details) for each new one.
-- `SmsService`: no SMS provider yet. Codes go to the same outbox as email (staging: `/__staging/outbox/`).
+- `LEAD_PHONE_VERIFICATION` (`off` by default, or `sms`). With no SMS provider, callback requests are saved without a code, flagged "not verified" for staff to confirm by phone, and limited to 3 per number per day. `SmsService` keeps codes in the email outbox until a provider is added.
+- Live-site switches for the Hostinger build: `SITE_URL` (canonical tags, sitemap, IndexNow, and email links and form checks through `WEB_ORIGIN`) and `DDM_ALLOW_INDEXING=true` (robots.txt, sitemap, no noindex and no preview banner; needed at build time).
+- Privacy page: how callback requests are handled.
 
 ### Changed
 

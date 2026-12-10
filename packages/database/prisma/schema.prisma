@@ -1484,7 +1484,8 @@ model Lead {
   patientPhone    String        @map("patient_phone")
   need            String?
   status          LeadStatus    @default(NEW)
-  phoneVerifiedAt DateTime      @map("phone_verified_at") @db.Timestamptz(6)
+  /// Null when the lead came in without an SMS code (no SMS provider yet).
+  phoneVerifiedAt DateTime?     @map("phone_verified_at") @db.Timestamptz(6)
   consentAt       DateTime      @map("consent_at") @db.Timestamptz(6)
   markedById      String?       @map("marked_by_id") @db.Uuid
   markedAt        DateTime?     @map("marked_at") @db.Timestamptz(6)
@@ -1497,6 +1498,7 @@ model Lead {
   @@index([professionalId, status])
   @@index([institutionId, status])
   @@index([createdAt])
+  @@index([patientPhone, createdAt])
   @@map("leads")
 }
 

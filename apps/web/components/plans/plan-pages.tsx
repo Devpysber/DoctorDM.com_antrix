@@ -240,6 +240,7 @@ type Lead = {
   patientName: string;
   patientPhone: string;
   need: string | null;
+  phoneVerifiedAt: string | null;
   createdAt: string;
 };
 
@@ -268,8 +269,8 @@ function CallbackLeads({ kind, id }: { kind: DashboardKind; id: string }) {
         )}
       </h2>
       <p className="text-sm text-muted-foreground">
-        Patients who pressed &ldquo;Book / Get callback&rdquo; on your profile. Each mobile number
-        was confirmed with an SMS code. Please call them back soon.
+        Patients who pressed &ldquo;Book / Get callback&rdquo; on your profile. Please call them
+        back soon.
       </p>
       <FormError message={error} />
       {!leads ? (

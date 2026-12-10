@@ -138,8 +138,9 @@ These are hand-written in the first migration and covered by `packages/database/
 - `leads`: "Book / Get callback" requests from any public profile (free, not a Pro feature). One listing per
   row (`leads_exactly_one_subject_chk`), `patient_name` (2 to 120), `patient_phone` (E.164 Indian mobile,
   `leads_phone_e164_chk`), optional `need` (at most 300 characters, `leads_need_length_chk`: no clinical
-  histories), `phone_verified_at`, `consent_at`, `status` (`NEW` or `SPAM`; `marked_by_id`, `marked_at`).
-  A lead is only created after its phone passes a `phone_otps` code. Leads on unclaimed listings stay with
+  histories), `phone_verified_at` (null when no SMS code was used, migration `20261210183000_leads_unverified_phone`), `consent_at`, `status` (`NEW` or `SPAM`; `marked_by_id`, `marked_at`).
+  With `LEAD_PHONE_VERIFICATION=sms` a lead needs a `phone_otps` code; with `off` it is saved unverified
+  (at most 3 per number per day) and staff confirm it by phone. Leads on unclaimed listings stay with
   staff (`enquiries.review`); accounts see `NEW` leads for their listing once a claim is `APPROVED`. Staff
   marking spam is written to `audit_logs` without patient details.
 - `phone_otps`: anonymous one-time SMS codes. Salted SHA-256 hash only, 10-minute expiry, 5 attempts, at most

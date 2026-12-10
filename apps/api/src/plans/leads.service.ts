@@ -24,6 +24,8 @@ const MAX_ATTEMPTS = 5;
 /** At most this many codes per phone number in OTP_WINDOW_MS. */
 const MAX_CODES_PER_WINDOW = 3;
 const OTP_WINDOW_MS = 15 * 60 * 1000;
+/** Without SMS verification: at most this many leads per number per day. */
+const MAX_UNVERIFIED_PER_DAY = 3;
 const PUBLIC = { recordStatus: 'ACTIVE', visibility: 'PUBLIC', deletedAt: null } as const;
 
 const hash = (id: string, code: string) =>
@@ -34,7 +36,9 @@ const subjectWhere = (s: Subject) =>
 /**
  * "Book / Get callback" leads from public profiles (every listing, free).
  *
- * The patient's mobile is verified with a one-time SMS code before a lead exists. Leads on
+ * With LEAD_PHONE_VERIFICATION=sms the patient's mobile is verified with a one-time SMS code
+ * before a lead exists; with `off` (no SMS provider yet) leads are saved unverified, limited per
+ * number, and staff confirm them by phone. Leads on
  * unclaimed listings stay with DoctorDM staff and are used to invite the listing to claim;
  * once a claim is APPROVED the account sees every lead for its listing that is not spam.
  * Leads never affect search ordering or labels (CLAUDE.md rule 4).
@@ -51,7 +55,9 @@ export class LeadsService {
 
   // ── Public ────────────────────────────────────────────────────────────────
 
+  /** `skipped` when SMS verification is off: the client then sends the lead without a code. */
   async sendCode(phone: string) {
+    if (loadEnv().LEAD_PHONE_VERIFICATION === 'off') return { status: 'skipped' as const };
     const db = this.prisma.db;
     const recent = await db.phoneOtp.count({
       where: { phone, createdAt: { gt: new Date(Date.now() - OTP_WINDOW_MS) } },
@@ -95,8 +101,25 @@ export class LeadsService {
     if (!target) throw new NotFoundException('Listing not found.');
     const subject: Subject = { kind: input.subjectType, id: target.id };
 
+    const verify = loadEnv().LEAD_PHONE_VERIFICATION === 'sms';
+    if (verify && !input.code)
+      throw new BadRequestException('Enter the 6-digit code we sent by SMS.');
+    if (!verify) {
+      const today = await db.lead.count({
+        where: {
+          patientPhone: input.phone,
+          createdAt: { gt: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+        },
+      });
+      if (today >= MAX_UNVERIFIED_PER_DAY)
+        throw new HttpException(
+          'You have already sent several requests today. We will call you soon.',
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+    }
+
     const lead = await db.$transaction(async (tx) => {
-      await this.consumeCode(tx, input.phone, input.code);
+      if (verify) await this.consumeCode(tx, input.phone, input.code!);
       const now = new Date();
       return tx.lead.create({
         data: {
@@ -104,7 +127,7 @@ export class LeadsService {
           patientName: input.name,
           patientPhone: input.phone,
           need: input.need ?? null,
-          phoneVerifiedAt: now,
+          phoneVerifiedAt: verify ? now : null,
           consentAt: now,
         },
         select: { id: true },
@@ -122,7 +145,14 @@ export class LeadsService {
       where: { ...subjectWhere(subject), status: 'NEW' },
       orderBy: { createdAt: 'desc' },
       take: 200,
-      select: { id: true, patientName: true, patientPhone: true, need: true, createdAt: true },
+      select: {
+        id: true,
+        patientName: true,
+        patientPhone: true,
+        need: true,
+        phoneVerifiedAt: true,
+        createdAt: true,
+      },
     });
     return { leads: rows };
   }
@@ -184,6 +214,7 @@ export class LeadsService {
         patientName: r.patientName,
         patientPhone: r.patientPhone,
         need: r.need,
+        phoneVerified: r.phoneVerifiedAt !== null,
         createdAt: r.createdAt,
         markedAt: r.markedAt,
         markedBy: r.markedBy?.fullName ?? r.markedBy?.email ?? null,

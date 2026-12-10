@@ -71,13 +71,26 @@ function CallbackDialog({ subjectType, slug, name, onClose }: Props & { onClose:
     if (Object.keys(local).length) return;
     setBusy(true);
     try {
-      await api('/leads/otp', { method: 'POST', json: { phone: form.phone } });
-      setStep('code');
+      const r = await api<{ status: 'sent' | 'skipped' }>('/leads/otp', {
+        method: 'POST',
+        json: { phone: form.phone },
+      });
+      // No SMS provider yet: the request goes straight through and our team confirms by phone.
+      if (r.status === 'skipped') await submit('');
+      else setStep('code');
     } catch (err) {
-      fail(err, 'Could not send the code.');
+      fail(err, 'Could not send your request.');
     } finally {
       setBusy(false);
     }
+  }
+
+  async function submit(withCode: string) {
+    await api('/leads', {
+      method: 'POST',
+      json: { subjectType, slug, ...form, code: withCode, consent },
+    });
+    setStep('done');
   }
 
   async function confirm(e: FormEvent) {
@@ -86,11 +99,7 @@ function CallbackDialog({ subjectType, slug, name, onClose }: Props & { onClose:
     setError(null);
     setFields({});
     try {
-      await api('/leads', {
-        method: 'POST',
-        json: { subjectType, slug, ...form, code, consent },
-      });
-      setStep('done');
+      await submit(code);
     } catch (err) {
       fail(err, 'Could not send your request.');
       // A wrong field other than the code means going back to the details step.
@@ -195,7 +204,11 @@ function CallbackDialog({ subjectType, slug, name, onClose }: Props & { onClose:
                 required
               />
             </Field>
-            <Field label="Mobile number" error={fields.phone} hint="We will send a code by SMS.">
+            <Field
+              label="Mobile number"
+              error={fields.phone}
+              hint="We will call you on this number."
+            >
               <TextInput
                 type="tel"
                 inputMode="tel"
@@ -254,7 +267,7 @@ function CallbackDialog({ subjectType, slug, name, onClose }: Props & { onClose:
             {fields.consent && <p className="text-xs text-red-600">{fields.consent}</p>}
             <FormError message={error} />
             <Button type="submit" className="w-full" disabled={busy}>
-              {busy ? 'Sending code…' : 'Send code'}
+              {busy ? 'Sending…' : 'Request callback'}
             </Button>
           </form>
         )}

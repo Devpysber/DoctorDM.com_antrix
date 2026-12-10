@@ -14,6 +14,7 @@ type Row = {
   patientName: string;
   patientPhone: string;
   need: string | null;
+  phoneVerified: boolean;
   createdAt: string;
   markedAt: string | null;
   markedBy: string | null;
@@ -34,7 +35,7 @@ export default function LeadsQueue() {
     <AdminQueue<Row>
       path="/admin/leads"
       title="Callback leads"
-      intro="Patients who pressed “Book / Get callback” and confirmed their mobile by SMS code. Leads on unclaimed listings stay with DoctorDM: call the patient to help them book, and use the count to invite the listing to claim. Claimed listings see their leads in their dashboard. Mark spam to hide a lead everywhere."
+      intro="Patients who pressed “Book / Get callback”. Until an SMS provider is set up, numbers are not verified: call to confirm, and mark fakes as spam. Leads on unclaimed listings stay with DoctorDM: call the patient to help them book, and use the count to invite the listing to claim. Claimed listings see their leads in their dashboard. Mark spam to hide a lead everywhere."
       filters={FILTERS}
       render={(r, reload) => <LeadCard row={r} onChanged={reload} />}
     />
@@ -94,7 +95,13 @@ function LeadCard({ row, onChanged }: { row: Row; onChanged: () => void }) {
           <a href={`tel:${row.patientPhone}`} className="text-primary hover:underline">
             {row.patientPhone}
           </a>{' '}
-          <span className="text-xs font-normal text-emerald-700">(verified by SMS)</span>
+          {row.phoneVerified ? (
+            <span className="text-xs font-normal text-emerald-700">(verified by SMS)</span>
+          ) : (
+            <span className="text-xs font-normal text-amber-700">
+              (not verified: call to confirm)
+            </span>
+          )}
         </p>
         {row.need && <p className="mt-2 whitespace-pre-line">{row.need}</p>}
       </div>

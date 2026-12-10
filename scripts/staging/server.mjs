@@ -15,6 +15,10 @@
  *     the persistent database, its backups and uploaded claim documents. On first start an
  *     empty data directory is created from $DDM_DATA_DIR/initial.tar.gz when present
  *     (build-listings-data.mjs). Pending migrations are applied at every start.
+ *   SITE_URL  public origin, e.g. https://doctordm.com: canonical tags, sitemap, IndexNow, and
+ *     (as WEB_ORIGIN, unless set) email links and the same-origin check on forms.
+ *   DDM_ALLOW_INDEXING=true  let search engines in (robots.txt, sitemap, no noindex, no preview
+ *     banner). Needed at build time too, so rebuild after changing it.
  *   STAGING_STAFF_EMAIL / STAGING_STAFF_PASSWORD  create a verification staff account at start,
  *     and protect /__staging/outbox/ (emails the app would have sent) with HTTP Basic auth.
  */
@@ -84,7 +88,15 @@ for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit(0));
 
 process.env.DATABASE_URL = `postgresql://postgres:postgres@localhost/postgres?host=${socketDir}`;
 process.env.NODE_ENV = 'production';
-process.env.NEXT_PUBLIC_ALLOW_INDEXING = 'false';
+// Search engines stay out unless the host sets DDM_ALLOW_INDEXING=true (the live site). The build
+// reads the same variable (build-preview.sh), because Next.js bakes NEXT_PUBLIC_* in at build time.
+process.env.NEXT_PUBLIC_ALLOW_INDEXING =
+  process.env.DDM_ALLOW_INDEXING === 'true' ? 'true' : 'false';
+// Links in emails and the same-origin check on forms follow the public site address.
+if (process.env.SITE_URL) process.env.WEB_ORIGIN ??= process.env.SITE_URL.replace(/\/+$/, '');
+console.log(
+  `Site ${process.env.SITE_URL ?? '(SITE_URL not set)'}, indexing ${process.env.NEXT_PUBLIC_ALLOW_INDEXING}, data directory ${dataRoot ?? '(none)'}`,
+);
 process.env.PORT ??= '3000';
 process.env.HOSTNAME = process.env.PREVIEW_HOSTNAME ?? '0.0.0.0';
 
