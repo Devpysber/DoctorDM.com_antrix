@@ -3,6 +3,7 @@ import {
   Crown,
   History,
   Inbox,
+  PhoneCall,
   ShieldCheck,
   Upload,
   type LucideIcon,
@@ -46,8 +47,14 @@ export const ADMIN_NAV: { title: string; items: AdminNavItem[] }[] = [
     ],
   },
   {
-    title: 'Plans & enquiries',
+    title: 'Leads & enquiries',
     items: [
+      {
+        href: '/admin/leads/',
+        label: 'Callback leads',
+        icon: PhoneCall,
+        permission: 'enquiries.review',
+      },
       {
         href: '/admin/enquiries/',
         label: 'Enquiries',

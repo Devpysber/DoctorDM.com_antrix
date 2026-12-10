@@ -71,7 +71,7 @@ In words:
 | Institutions            | `institutions`, `institution_identifiers`, `institution_branches`, `departments`, `institution_departments`, `facilities`, `institution_facilities`, `professional_institutions`                                                      |
 | Claims and verification | `claims`, `claim_documents`, `verification_sources`, `verification_records`, `verification_events`, `profile_change_requests`, `information_reports`                                                                                  |
 | Provenance and quality  | `data_sources`, `record_sources`, `duplicate_candidates`, `record_merges`, `slug_redirects`, `import_batches`, `import_rows`                                                                                                          |
-| Plans and enquiries     | `plans`, `subscriptions`, `upgrade_requests`, `enquiries`                                                                                                                                                                             |
+| Plans and enquiries     | `plans`, `subscriptions`, `upgrade_requests`, `enquiries`, `leads`, `phone_otps`                                                                                                                                                      |
 | Governance              | `audit_logs`, `consent_records`, `privacy_requests`, `support_tickets`, `notifications`, `system_settings`                                                                                                                            |
 
 Deferred to later milestones: payments and invoices (Razorpay, PRD part 15), content/articles, reviews. Plans never affect search ordering.
@@ -132,6 +132,19 @@ These are hand-written in the first migration and covered by `packages/database/
   short, no attachments, and the form asks visitors not to send clinical details. Decisions are written to
   `audit_logs` without the message text.
 - Nothing here feeds search ordering or verification labels (CLAUDE.md rule 4, PRD 14.3).
+
+### Patient callback leads (migration `20261209210000_patient_callback_leads`)
+
+- `leads`: "Book / Get callback" requests from any public profile (free, not a Pro feature). One listing per
+  row (`leads_exactly_one_subject_chk`), `patient_name` (2 to 120), `patient_phone` (E.164 Indian mobile,
+  `leads_phone_e164_chk`), optional `need` (at most 300 characters, `leads_need_length_chk`: no clinical
+  histories), `phone_verified_at` (null when no SMS code was used, migration `20261210183000_leads_unverified_phone`), `consent_at`, `status` (`NEW` or `SPAM`; `marked_by_id`, `marked_at`).
+  With `LEAD_PHONE_VERIFICATION=sms` a lead needs a `phone_otps` code; with `off` it is saved unverified
+  (at most 3 per number per day) and staff confirm it by phone. Leads on unclaimed listings stay with
+  staff (`enquiries.review`); accounts see `NEW` leads for their listing once a claim is `APPROVED`. Staff
+  marking spam is written to `audit_logs` without patient details.
+- `phone_otps`: anonymous one-time SMS codes. Salted SHA-256 hash only, 10-minute expiry, 5 attempts, at most
+  3 codes per number per 15 minutes; a new code voids older unused ones.
 
 ## Sample data
 

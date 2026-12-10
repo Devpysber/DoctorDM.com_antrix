@@ -33,7 +33,10 @@ pnpm --filter @doctordm/shared --filter @doctordm/validation --filter @doctordm/
 pnpm --filter @doctordm/api build
 # Webpack rather than Turbopack: Turbopack needs the native SWC binary, which some shared
 # hosts cannot load (glibc too old); webpack falls back to the WASM SWC build.
-NEXT_OUTPUT=standalone NEXT_PUBLIC_ALLOW_INDEXING=false pnpm --filter @doctordm/web exec next build --webpack
+# Indexing is off unless the host sets DDM_ALLOW_INDEXING=true (the live site; see server.mjs).
+INDEXING=false
+[ "${DDM_ALLOW_INDEXING:-}" = "true" ] && INDEXING=true
+NEXT_OUTPUT=standalone NEXT_PUBLIC_ALLOW_INDEXING="$INDEXING" pnpm --filter @doctordm/web exec next build --webpack
 
 # Standalone server plus the assets Next leaves out of it. -L dereferences every symlink;
 # with the hoisted layout each copied package still resolves its deps from app/node_modules.

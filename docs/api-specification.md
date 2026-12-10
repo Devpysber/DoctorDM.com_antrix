@@ -106,3 +106,13 @@ Institution changes appear in `/api/v1/admin/profile-changes` alongside professi
 | GET    | `/api/v1/admin/upgrade-requests?status=`       | `subscriptions.manage`                                                                                                                        |
 | POST   | `/api/v1/admin/upgrade-requests/{id}/decision` | `APPROVE` (optional `endsAt` date) creates an active subscription; `REJECT` needs a `note`                                                    |
 | POST   | `/api/v1/admin/subscriptions/{id}/cancel`      | `subscriptions.manage`: end an active subscription now                                                                                        |
+
+### Patient callback leads ("Book / Get callback")
+
+| Method | Path                            | Description                                                                                                                                             |
+| ------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/api/v1/leads/otp`             | Public (3/min per IP, 3 per number per 15 min): `phone`. Sends a 6-digit SMS code                                                                       |
+| POST   | `/api/v1/leads`                 | Public (5/min): `subjectType`, `slug`, `name`, `phone`, `need?` (≤300), `code`, `consent: true`. Any public listing. Emails the listing managers a link |
+| GET    | `/api/v1/me/{kind}/{id}/leads`  | `{ leads }`: non-spam leads. Same access as enquiries, free on every plan                                                                               |
+| GET    | `/api/v1/admin/leads?status=`   | `enquiries.review`. `unclaimed` (default), `claimed`, `all`, `spam`; each row has `isClaimed` and `listingLeadCount` for claim outreach                 |
+| POST   | `/api/v1/admin/leads/{id}/spam` | `enquiries.review`: hide a lead everywhere (audited)                                                                                                    |
