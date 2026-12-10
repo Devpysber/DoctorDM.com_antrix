@@ -245,7 +245,7 @@ function CallbackDialog({ subjectType, slug, name, onClose }: Props & { onClose:
               <span>
                 I agree that DoctorDM may share my name, number and request with {name}, and that
                 DoctorDM or {name} may call me about it. See the{' '}
-                <Link href="/privacy/" className="underline">
+                <Link href="/privacy/#callback-requests" className="underline">
                   privacy policy
                 </Link>
                 .
