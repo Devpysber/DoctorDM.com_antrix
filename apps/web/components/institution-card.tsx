@@ -1,16 +1,6 @@
 import { Button, Card, Chip, VerificationBadge, cn } from '@doctordm/ui';
 import type { VerificationLabel } from '@doctordm/shared';
-import {
-  Building2,
-  Clock,
-  ExternalLink,
-  Globe,
-  Hospital,
-  MapPin,
-  Navigation,
-  Phone,
-  Stethoscope,
-} from 'lucide-react';
+import { Building2, Clock, ExternalLink, Globe, Hospital, MapPin, Stethoscope } from 'lucide-react';
 import Link from 'next/link';
 import type { InstitutionCardData } from '@/lib/directory';
 import {
@@ -20,6 +10,7 @@ import {
   institutionTypeText,
   splitSampleName,
 } from '@/lib/format';
+import { DirectionsButton, ShowPhone } from './contact-actions';
 import { SampleTag } from './sample-tag';
 
 /** "+919967267567" -> "+91 99672 67567"; anything else is shown as stored. */
@@ -49,7 +40,7 @@ export function InstitutionCard({
   const row = layout === 'row';
   const main = i.branches[0];
   const place = main?.address;
-  const phone = main?.phone;
+  const phone = Boolean(main?.phone);
   const website = main?.website ?? i.website;
   const hours = formatHours(main?.operatingHours);
   const href = institutionHref(i.type, i.slug);
@@ -120,13 +111,12 @@ export function InstitutionCard({
             {(phone || website) && (
               <li className="flex flex-wrap items-center gap-x-4 gap-y-1">
                 {phone && (
-                  <a
-                    href={`tel:${phone.replace(/\s+/g, '')}`}
-                    className="flex items-center gap-2 hover:text-primary"
-                  >
-                    <Phone className="h-4 w-4 shrink-0" />
-                    {displayPhone(phone)}
-                  </a>
+                  <ShowPhone
+                    kind="institution"
+                    slug={i.slug}
+                    variant="ghost"
+                    className="h-auto gap-2 px-0 py-0 font-normal text-muted-foreground hover:bg-transparent hover:text-primary"
+                  />
                 )}
                 {website && (
                   <a
@@ -172,15 +162,10 @@ export function InstitutionCard({
           <Link href={href}>View profile</Link>
         </Button>
         {row && place && (
-          <Button variant="outline" className="flex-1 sm:flex-none" asChild>
-            <a
-              href={directionsHref([name, place.line1, place.city.name, place.postalCode])}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <Navigation className="h-4 w-4" /> Directions
-            </a>
-          </Button>
+          <DirectionsButton
+            href={directionsHref([name, place.line1, place.city.name, place.postalCode])}
+            className="flex-1 sm:flex-none"
+          />
         )}
         {row && unclaimed && (
           <Link

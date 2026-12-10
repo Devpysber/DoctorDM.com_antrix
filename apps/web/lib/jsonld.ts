@@ -194,7 +194,6 @@ export function institutionJsonLd(i: InstitutionData): Thing {
     url,
     sameAs: i.website ? [i.website] : undefined,
     description: i.about ?? undefined,
-    telephone: main?.phone ?? undefined,
     address: main?.address ? postalAddress(main.address) : undefined,
     geo: main?.address ? geo(main.address) : undefined,
     medicalSpecialty: departments,
@@ -202,7 +201,6 @@ export function institutionJsonLd(i: InstitutionData): Thing {
       clean({
         '@type': type,
         name: b.name,
-        telephone: b.phone ?? undefined,
         address: b.address ? postalAddress(b.address) : undefined,
       }),
     ),
