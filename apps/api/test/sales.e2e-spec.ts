@@ -221,6 +221,7 @@ describe('WhatsApp leads, traffic and the sales CRM (e2e)', () => {
       .expect(200);
     expect(s.body.settings.whatsappNumber).toBe('919999900000');
     expect(s.body.ai).toMatchObject({ configured: false });
+    expect(s.body.emailSending).toBe(false); // no SMTP in tests
     await http().put('/api/v1/sales/settings').set('Cookie', kinjal).send({}).expect(403);
   });
 

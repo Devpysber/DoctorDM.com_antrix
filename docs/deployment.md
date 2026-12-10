@@ -17,7 +17,7 @@ without written approval from the product owner (`CLAUDE.md` rule 8).
 - Web: Next.js on a Node host (or Vercel), API: NestJS container, both behind HTTPS.
 - PostgreSQL 16 + PostGIS managed instance with daily backups and point-in-time recovery, in India.
 - Private S3-compatible bucket for claim documents (no public access, signed URLs only).
-- Transactional email and SMS/WhatsApp OTP providers (to be chosen).
+- Transactional email over SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`, `MAIL_REPLY_TO`); doctordm.com uses the Hostinger mailbox noreply@doctordm.com on smtp.hostinger.com:465. SMS/WhatsApp OTP provider still to be chosen.
 - Secrets in the host's secret manager; never in Git.
 
 ## Release steps (draft)

@@ -4,7 +4,12 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import type { ChangePasswordInput, LoginInput, RegisterInput } from '@doctordm/validation';
+import type {
+  ChangePasswordInput,
+  EmailChangeInput,
+  LoginInput,
+  RegisterInput,
+} from '@doctordm/validation';
 import * as argon2 from 'argon2';
 import { createHash, randomBytes } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
@@ -140,6 +145,77 @@ export class AuthService {
       entityType: 'user',
       entityId: userId,
     });
+  }
+
+  /**
+   * Step 1 of an email change: check the password, then send a code to the new address.
+   * The login email only changes once that code comes back, so a typo cannot lock anyone out.
+   */
+  async requestEmailChange(userId: string, input: EmailChangeInput) {
+    const db = this.prisma.db;
+    const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
+    if (!(await argon2.verify(user.passwordHash, input.password).catch(() => false))) {
+      throw new UnauthorizedException('Your password is incorrect.');
+    }
+    if (input.newEmail === user.email) {
+      throw new BadRequestException('This is already your email address.');
+    }
+    if (await db.user.findUnique({ where: { email: input.newEmail } })) {
+      throw new ConflictException('Another account already uses this email address.');
+    }
+    const code = await this.codes.issue({
+      userId,
+      purpose: 'EMAIL_CHANGE',
+      target: input.newEmail,
+    });
+    await this.mail.send({
+      to: input.newEmail,
+      subject: 'Confirm your new DoctorDM email address',
+      text: `Your code to confirm this email address on DoctorDM is ${code}. It expires in 10 minutes.\nIf you did not ask to change your DoctorDM email, ignore this email.`,
+    });
+  }
+
+  /**
+   * Step 2: the code from the new inbox switches the login email (already verified, since the
+   * code proves the inbox), signs out other sessions and tells the old address.
+   */
+  async confirmEmailChange(userId: string, sessionId: string, code: string, client: ClientInfo) {
+    const db = this.prisma.db;
+    // Outside the transaction, so a wrong code still counts towards the attempt limit.
+    const row = await this.codes.consume({ userId, purpose: 'EMAIL_CHANGE', code });
+    const { oldEmail, newEmail } = await db.$transaction(async (tx) => {
+      const user = await tx.user.findUniqueOrThrow({ where: { id: userId } });
+      if (await tx.user.findFirst({ where: { email: row.target, id: { not: userId } } })) {
+        throw new ConflictException('Another account already uses this email address.');
+      }
+      await tx.user.update({
+        where: { id: userId },
+        data: { email: row.target, emailVerifiedAt: new Date() },
+      });
+      await tx.session.updateMany({
+        where: { userId, id: { not: sessionId }, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      await this.audit.log(
+        {
+          actorId: userId,
+          action: 'user.email_changed',
+          entityType: 'user',
+          entityId: userId,
+          before: { email: user.email },
+          after: { email: row.target },
+          ...client,
+        },
+        tx,
+      );
+      return { oldEmail: user.email, newEmail: row.target };
+    });
+    await this.mail.send({
+      to: oldEmail,
+      subject: 'Your DoctorDM email address was changed',
+      text: `The email address on your DoctorDM account was changed to ${newEmail}. You now log in with the new address.\nIf you did not make this change, reply to this email or write to info@doctordm.com straight away.`,
+    });
+    return { email: newEmail };
   }
 
   /** Returns the auth context for a session token, or null if it is missing, expired or revoked. */

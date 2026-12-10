@@ -20,7 +20,10 @@
  *   DDM_ALLOW_INDEXING=true  let search engines in (robots.txt, sitemap, no noindex, no preview
  *     banner). Needed at build time too, so rebuild after changing it.
  *   STAGING_STAFF_EMAIL / STAGING_STAFF_PASSWORD  create a verification staff account at start,
- *     and protect /__staging/outbox/ (emails the app would have sent) with HTTP Basic auth.
+ *     and protect /__staging/outbox/ (recent emails and whether they were delivered) with HTTP
+ *     Basic auth.
+ *   SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASSWORD / MAIL_FROM / MAIL_REPLY_TO  send real
+ *     email (see apps/api env.ts). Without SMTP_HOST, email only reaches the outbox page.
  */
 import { PGlite } from '@electric-sql/pglite';
 import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
@@ -129,13 +132,16 @@ async function startApi() {
   if (env.SWAGGER_ENABLED) mountSwagger(nest);
   await nest.init();
 
-  // No mail provider exists yet: keep what would have been sent, for the outbox page.
+  // Keep recent emails for the outbox page; log each one (without its text).
   const mail = nest.get(MailService);
   outbox = mail.outbox;
   const send = mail.send.bind(mail);
   mail.send = async (m) => {
     await send(m);
-    console.log(`[staging mail] to=${m.to} subject="${m.subject}"`);
+    const last = outbox[outbox.length - 1];
+    console.log(
+      `[staging mail] to=${m.to} subject="${m.subject}" ${last?.delivery ?? 'not sent (no SMTP)'}`,
+    );
   };
 
   await ensureStaffAccount(nest.get(PrismaService).db, apiRequire);
@@ -216,7 +222,7 @@ function outboxHandler(req, res) {
     .reverse()
     .map(
       (m) =>
-        `<article><h2>${esc(m.subject)}</h2><p>To: ${esc(m.to)}</p><pre>${esc(m.text)}</pre></article>`,
+        `<article><h2>${esc(m.subject)}</h2><p>To: ${esc(m.to)} · ${esc(m.delivery ?? 'not sent (no SMTP)')}</p><pre>${esc(m.text)}</pre></article>`,
     )
     .join('');
   res
@@ -228,7 +234,7 @@ function outboxHandler(req, res) {
     .end(
       `<!doctype html><meta name="robots" content="noindex"><title>Staging outbox</title>` +
         `<style>body{font:15px system-ui;max-width:720px;margin:2rem auto;padding:0 1rem}article{border:1px solid #ddd;border-radius:8px;padding:1rem;margin:1rem 0}pre{white-space:pre-wrap}</style>` +
-        `<h1>Staging outbox</h1><p>No email is sent from staging. These are the last ${outbox.length} messages the app would have sent, newest first. They are lost on restart.</p>` +
+        `<h1>Outbox</h1><p>The last ${outbox.length} emails the app sent or would have sent, newest first. Delivered emails do not keep their text. The list is lost on restart.</p>` +
         (items || '<p>Nothing yet.</p>'),
     );
 }

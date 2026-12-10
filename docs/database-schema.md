@@ -175,6 +175,12 @@ whatsapp_opens)`: first-party, cookieless counters (IST days). No IP, user agent
   `sales.work` and `sales.manage`; roles `SALES_EXECUTIVE` (`sales.work`) and `SALES_MANAGER` (`sales.work`,
   `sales.manage`, `enquiries.review`); the super administrator gets both permissions.
 
+### Email change codes (migration `20261210200000_email_change_code`)
+
+- `CodePurpose` gains `EMAIL_CHANGE`: a `verification_codes` row whose `target` is the new address. The
+  login email changes only when that code is consumed; the change is written to `audit_logs`
+  (`user.email_changed`, before and after address).
+
 ## Sample data
 
 `pnpm db:seed` loads reference data (categories, authorities, qualifications, specialties, departments, facilities,

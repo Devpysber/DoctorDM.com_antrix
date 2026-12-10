@@ -86,6 +86,13 @@ export const loginSchema = z.object({
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
+/** Start an email change: the new address gets a code; the current password proves it is the owner. */
+export const emailChangeSchema = z.object({
+  newEmail: emailSchema,
+  password: z.string().min(1).max(128),
+});
+export type EmailChangeInput = z.infer<typeof emailChangeSchema>;
+
 export const oneTimeCodeSchema = z.object({
   code: z
     .string()

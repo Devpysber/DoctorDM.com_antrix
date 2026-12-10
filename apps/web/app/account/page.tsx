@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useState } from 'react';
 import { Field, FormError, TextInput } from '@/components/form';
+import { ChangeEmail } from '@/components/change-email';
 import { StatusPill } from '@/components/status-pill';
 import { ApiError, api, fieldErrors, getMe, type Me } from '@/lib/client-api';
 import { splitSampleName } from '@/lib/format';
@@ -92,6 +93,7 @@ export default function AccountPage() {
           </Button>
         </Card>
       )}
+      <ChangeEmail current={me.email} onChanged={() => void getMe().then((m) => m && setMe(m))} />
       <Card className="p-6">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold">My claims</h2>

@@ -18,6 +18,7 @@ type Status = {
   ai: { configured: boolean; model: string | null; host: string | null };
   whatsappCloudApi: boolean;
   automations: boolean;
+  emailSending: boolean;
 };
 
 /** WhatsApp number, automations and what the server has configured (AI, official API). */
@@ -134,6 +135,12 @@ export default function SalesSettingsPage() {
               Automations are switched off on this server (SALES_AUTOMATIONS=off).
             </p>
           )}
+          <p className="text-sm text-muted-foreground">
+            Email sending:{' '}
+            {status.emailSending
+              ? 'live. Digests and sequences you switch on are sent from the site mailbox.'
+              : 'not set up on this server, so emails only reach the test outbox.'}
+          </p>
           {toggle(
             'dailyDigest',
             'Morning digest for the sales team',

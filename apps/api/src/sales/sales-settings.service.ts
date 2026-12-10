@@ -5,6 +5,7 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
 import type { AuthContext } from '../auth/auth.types';
 import { loadEnv } from '../common/config/env';
+import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 const SECRET_KEY = 'sales.secret';
@@ -17,6 +18,7 @@ export class SalesSettingsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly mail: MailService,
   ) {}
 
   async get(): Promise<SalesSettings> {
@@ -60,6 +62,8 @@ export class SalesSettingsService {
       },
       whatsappCloudApi: Boolean(env.WHATSAPP_CLOUD_TOKEN && env.WHATSAPP_CLOUD_PHONE_NUMBER_ID),
       automations: env.SALES_AUTOMATIONS === 'on',
+      /** True when SMTP is configured, so digests and sequences really go out. */
+      emailSending: this.mail.enabled,
     };
   }
 
