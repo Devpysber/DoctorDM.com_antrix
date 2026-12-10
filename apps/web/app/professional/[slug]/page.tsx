@@ -7,8 +7,6 @@ import {
   GraduationCap,
   IdCard,
   MapPin,
-  Navigation,
-  Phone,
   ShieldCheck,
   Stethoscope,
 } from 'lucide-react';
@@ -20,6 +18,7 @@ import { TrackEvent } from '@/components/analytics';
 import { JsonLd } from '@/components/json-ld';
 import { Breadcrumbs } from '@/components/page-header';
 import { Disclaimer, ProfileSection, ReportIncorrect } from '@/components/profile-parts';
+import { DirectionsButton, ShowPhone } from '@/components/contact-actions';
 import { SampleTag } from '@/components/sample-tag';
 import { acceptsEnquiries, getProfessional, leadCount } from '@/lib/directory';
 import { CallbackButton } from '@/components/callback-button';
@@ -92,7 +91,7 @@ export default async function ProfessionalPage({ params }: Props) {
   const practice = confirmedAffiliations[0];
   const practiceAddr = practice?.branch?.address;
   const practiceHours = practice ? formatHours(practice.consultationHours) : [];
-  const practicePhone = practice?.branch?.phone;
+  const practicePhone = Boolean(practice?.branch?.phone);
   const directions = practiceAddr
     ? directionsHref([
         practiceAddr.line1,
@@ -362,19 +361,9 @@ export default async function ProfessionalPage({ params }: Props) {
                   </div>
                 )}
                 <div className="grid gap-2 pt-1">
-                  {directions && (
-                    <Button variant="outline" asChild>
-                      <a href={directions} target="_blank" rel="noopener noreferrer">
-                        <Navigation className="h-4 w-4" /> Get directions
-                      </a>
-                    </Button>
-                  )}
+                  {directions && <DirectionsButton href={directions} label="Get directions" />}
                   {practicePhone && (
-                    <Button variant="outline" asChild>
-                      <a href={`tel:${practicePhone.replace(/\s+/g, '')}`}>
-                        <Phone className="h-4 w-4" /> {practicePhone}
-                      </a>
-                    </Button>
+                    <ShowPhone kind="professional" slug={p.slug} label="Show phone number" />
                   )}
                 </div>
                 {confirmedAffiliations.length > 1 && (
@@ -457,24 +446,9 @@ export default async function ProfessionalPage({ params }: Props) {
             className="h-12 flex-1"
           />
           {practicePhone && (
-            <Button variant="outline" className="h-12 w-12 px-0" asChild>
-              <a href={`tel:${practicePhone.replace(/\s+/g, '')}`} aria-label="Call">
-                <Phone className="h-5 w-5" />
-              </a>
-            </Button>
+            <ShowPhone kind="professional" slug={p.slug} iconOnly className="h-12 w-12 px-0" />
           )}
-          {directions && (
-            <Button variant="outline" className="h-12 w-12 px-0" asChild>
-              <a
-                href={directions}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Directions"
-              >
-                <Navigation className="h-5 w-5" />
-              </a>
-            </Button>
-          )}
+          {directions && <DirectionsButton href={directions} iconOnly className="h-12 w-12 px-0" />}
         </div>
       </div>
     </div>

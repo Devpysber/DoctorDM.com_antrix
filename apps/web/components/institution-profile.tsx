@@ -1,11 +1,10 @@
-import { Button, Card, Chip, VerificationBadge } from '@doctordm/ui';
+import { Card, Chip, VerificationBadge } from '@doctordm/ui';
 import type { VerificationLabel } from '@doctordm/shared';
 import {
   BadgeCheck,
   Building2,
   Clock,
   MapPin,
-  Navigation,
   Phone,
   ShieldCheck,
   Stethoscope,
@@ -19,6 +18,7 @@ import { JsonLd } from '@/components/json-ld';
 import { Breadcrumbs } from '@/components/page-header';
 import { Disclaimer, ProfileSection, ReportIncorrect } from '@/components/profile-parts';
 import { ProfessionalCard } from '@/components/professional-card';
+import { DirectionsButton, ShowPhone } from '@/components/contact-actions';
 import { SampleTag } from '@/components/sample-tag';
 import { acceptsEnquiries, getInstitution, leadCount, type InstitutionKind } from '@/lib/directory';
 import { CallbackButton } from '@/components/callback-button';
@@ -112,7 +112,7 @@ export async function InstitutionProfile({ slug, kind }: { slug: string; kind: I
   const directions = mainAddr
     ? directionsHref([name, mainAddr.line1, mainAddr.locality?.name, mainAddr.city.name])
     : null;
-  const tel = main?.phone ? `tel:${main.phone.replace(/\s+/g, '')}` : null;
+  const hasPhone = i.branches.some((b) => b.phone);
 
   return (
     <div className="mx-auto max-w-7xl px-4 pb-28 pt-8 sm:px-6 lg:pb-8">
@@ -155,20 +155,8 @@ export async function InstitutionProfile({ slug, kind }: { slug: string; kind: I
             <CallbackButton subjectType="institution" slug={i.slug} name={name} />
             <WhatsAppListingMarker kind="institution" slug={i.slug} name={name} />
             {whatsapp && <WhatsAppInlineButton />}
-            {tel && (
-              <Button variant="outline" asChild>
-                <a href={tel}>
-                  <Phone className="h-4 w-4" /> Call
-                </a>
-              </Button>
-            )}
-            {directions && (
-              <Button variant="outline" asChild>
-                <a href={directions} target="_blank" rel="noopener noreferrer">
-                  <Navigation className="h-4 w-4" /> Directions
-                </a>
-              </Button>
-            )}
+            {hasPhone && <ShowPhone kind="institution" slug={i.slug} label="Call" />}
+            {directions && <DirectionsButton href={directions} />}
           </div>
         </div>
       </Card>
@@ -201,8 +189,7 @@ export async function InstitutionProfile({ slug, kind }: { slug: string; kind: I
                     )}
                     {b.phone && (
                       <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
-                        <Phone className="h-4 w-4" />{' '}
-                        {b.phone.replace(/^\+91(\d{5})(\d{5})$/, '+91 $1 $2')}
+                        <Phone className="h-4 w-4" /> Phone number shown after you log in
                       </p>
                     )}
                     {hours.length > 0 && (
@@ -326,25 +313,10 @@ export async function InstitutionProfile({ slug, kind }: { slug: string; kind: I
             name={name}
             className="h-12 flex-1"
           />
-          {tel && (
-            <Button variant="outline" className="h-12 w-12 px-0" asChild>
-              <a href={tel} aria-label="Call">
-                <Phone className="h-5 w-5" />
-              </a>
-            </Button>
+          {hasPhone && (
+            <ShowPhone kind="institution" slug={i.slug} iconOnly className="h-12 w-12 px-0" />
           )}
-          {directions && (
-            <Button variant="outline" className="h-12 w-12 px-0" asChild>
-              <a
-                href={directions}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Directions"
-              >
-                <Navigation className="h-5 w-5" />
-              </a>
-            </Button>
-          )}
+          {directions && <DirectionsButton href={directions} iconOnly className="h-12 w-12 px-0" />}
         </div>
       </div>
     </div>

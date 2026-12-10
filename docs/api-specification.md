@@ -107,6 +107,15 @@ Institution changes appear in `/api/v1/admin/profile-changes` alongside professi
 | POST   | `/api/v1/admin/upgrade-requests/{id}/decision` | `APPROVE` (optional `endsAt` date) creates an active subscription; `REJECT` needs a `note`                                                    |
 | POST   | `/api/v1/admin/subscriptions/{id}/cancel`      | `subscriptions.manage`: end an active subscription now                                                                                        |
 
+### Listing contact (signed-in visitors only)
+
+| Method | Path                                  | Description                                                                                     |
+| ------ | ------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| GET    | `/api/v1/contact/institution/{slug}`  | Signed in (30/min): `{ phones: [{ id, name, phone }] }` for a public listing, main branch first |
+| GET    | `/api/v1/contact/professional/{slug}` | Signed in (30/min): practice phone numbers for a public profile                                 |
+
+Public pages never include phone numbers (HTML or JSON-LD); anonymous visitors use "Book / Get callback".
+
 ### Account email change
 
 | Method | Path                                | Description                                                                                                                              |
