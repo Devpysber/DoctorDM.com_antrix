@@ -20,3 +20,86 @@
     outline-offset: 2px;
   }
 }
+
+/* Occasion themes (components/occasion-theme.tsx). Decorations never block clicks and stop for
+   visitors who ask for reduced motion. */
+.occasion-badge {
+  position: absolute;
+  right: -7px;
+  top: -9px;
+  font-size: 15px;
+  line-height: 1;
+  pointer-events: none;
+}
+.occasion-badge::after {
+  content: var(--occasion-badge, none);
+}
+.occasion-lights {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -5px;
+  height: 8px;
+  z-index: 41;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle, #fde047 2.2px, transparent 3px),
+    radial-gradient(circle, #f472b6 2.2px, transparent 3px),
+    radial-gradient(circle, #60a5fa 2.2px, transparent 3px);
+  background-size: 54px 8px;
+  background-position:
+    0 0,
+    18px 0,
+    36px 0;
+  background-repeat: repeat-x;
+  animation: occasion-twinkle 2.4s ease-in-out infinite;
+}
+.occasion-shower {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 100vh;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 45;
+}
+.occasion-shower > span {
+  position: absolute;
+  top: -40px;
+  opacity: 0;
+  animation-name: occasion-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: 4;
+}
+@keyframes occasion-fall {
+  0% {
+    transform: translateY(0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.85;
+  }
+  85% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateY(105vh) rotate(200deg);
+    opacity: 0;
+  }
+}
+@keyframes occasion-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .occasion-shower {
+    display: none;
+  }
+  .occasion-lights {
+    animation: none;
+  }
+}

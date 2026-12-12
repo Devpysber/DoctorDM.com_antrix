@@ -4,12 +4,14 @@ import type { ReactNode } from 'react';
 import { CookieConsent } from '@/components/cookie-consent';
 import { Analytics } from '@/components/analytics';
 import { JsonLd } from '@/components/json-ld';
+import { OccasionChrome, OccasionProvider } from '@/components/occasion-theme';
 import { SampleDataNotice } from '@/components/sample-tag';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
 import { organizationJsonLd, websiteJsonLd } from '@/lib/jsonld';
 import { PageBeacon, WhatsAppButton } from '@/components/whatsapp-button';
 import { getWhatsAppEnabled } from '@/lib/sales-settings';
+import { getLiveOccasion } from '@/lib/occasion-theme';
 import { getSeoSettings } from '@/lib/seo-settings';
 import { indexingAllowed, SITE_DESCRIPTION, SITE_NAME, SITE_URL, openGraph } from '@/lib/site';
 import './globals.css';
@@ -50,6 +52,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const showSampleNotice = !indexingAllowed();
   const seo = await getSeoSettings();
   const whatsapp = await getWhatsAppEnabled();
+  const occasion = await getLiveOccasion();
   return (
     <html lang="en-IN" className={`${body.variable} ${display.variable}`}>
       <body className="flex min-h-screen flex-col antialiased">
@@ -59,12 +62,15 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         >
           Skip to content
         </a>
-        {showSampleNotice && <SampleDataNotice />}
-        <SiteHeader />
-        <main id="main" className="flex-1">
-          {children}
-        </main>
-        <SiteFooter />
+        <OccasionProvider live={occasion}>
+          {showSampleNotice && <SampleDataNotice />}
+          <OccasionChrome />
+          <SiteHeader />
+          <main id="main" className="flex-1">
+            {children}
+          </main>
+          <SiteFooter />
+        </OccasionProvider>
         <JsonLd data={[organizationJsonLd(), websiteJsonLd()]} />
         <Analytics ga4Id={seo.ga4MeasurementId} clarityId={seo.clarityProjectId} />
         <WhatsAppButton enabled={whatsapp} />

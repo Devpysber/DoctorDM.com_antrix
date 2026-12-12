@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Field, FormError, TextInput, inputCls } from '@/components/form';
 import { ApiError, api, fieldErrors } from '@/lib/client-api';
+import { noteOccasionLead } from './occasion-theme';
 
 type Props = {
   subjectType: 'professional' | 'institution';
@@ -90,6 +91,7 @@ function CallbackDialog({ subjectType, slug, name, onClose }: Props & { onClose:
       method: 'POST',
       json: { subjectType, slug, ...form, code: withCode, consent },
     });
+    noteOccasionLead();
     setStep('done');
   }
 

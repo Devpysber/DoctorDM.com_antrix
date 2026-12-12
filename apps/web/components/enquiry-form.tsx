@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { type FormEvent, useState } from 'react';
 import { Field, FormError, TextInput, inputCls } from '@/components/form';
 import { ApiError, api, fieldErrors } from '@/lib/client-api';
+import { noteOccasionLead } from './occasion-theme';
 
 /**
  * Enquiry form on profiles whose account has DoctorDM Pro. Our team screens every enquiry
@@ -39,6 +40,7 @@ export function EnquiryForm({
         method: 'POST',
         json: { subjectType, slug, ...form, consent },
       });
+      noteOccasionLead();
       setSent(true);
     } catch (err) {
       setFields(fieldErrors(err));

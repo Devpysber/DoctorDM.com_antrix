@@ -9,6 +9,7 @@ import {
   History,
   Inbox,
   PhoneCall,
+  PartyPopper,
   ShieldCheck,
   Upload,
   type LucideIcon,
@@ -101,6 +102,17 @@ export const ADMIN_NAV: { title: string; items: AdminNavItem[] }[] = [
         label: 'Pro upgrade requests',
         icon: Crown,
         permission: 'subscriptions.manage',
+      },
+    ],
+  },
+  {
+    title: 'Website',
+    items: [
+      {
+        href: '/admin/occasions/',
+        label: 'Occasion theme',
+        icon: PartyPopper,
+        permission: 'settings.manage',
       },
     ],
   },

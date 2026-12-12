@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { FilterPanel, FilterSelect } from '@/components/filter-panel';
 import { InstitutionCard } from '@/components/institution-card';
 import { OrderingNote } from '@/components/ordering-note';
+import { OccasionBanner } from '@/components/occasion-theme';
 import { PageHeader } from '@/components/page-header';
 import { ResultsAside } from '@/components/results-aside';
 import { Pagination } from '@/components/pagination';
@@ -136,6 +137,7 @@ export async function InstitutionDirectory({
           )}
         </FilterPanel>
       </PageHeader>
+      <OccasionBanner className="mt-6" />
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <section aria-labelledby="results-heading" className="min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
