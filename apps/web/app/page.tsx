@@ -21,6 +21,7 @@ import { SearchForm } from '@/components/search-form';
 import { Section } from '@/components/section';
 import { SpecialtyIcon } from '@/components/specialty-icon';
 import { directoryTotals, listCities, listSpecialties, searchInstitutions } from '@/lib/directory';
+import { OccasionBanner } from '@/components/occasion-theme';
 
 export const dynamic = 'force-dynamic';
 
@@ -200,6 +201,8 @@ export default async function HomePage() {
           </dl>
         </div>
       </section>
+
+      <OccasionBanner className="mt-8" />
 
       {/* Common concerns: plain-language entry points to the right specialty */}
       <Section

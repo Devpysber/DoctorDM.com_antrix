@@ -3,6 +3,15 @@
 All notable changes to DoctorDM 2.0 are recorded here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow milestones until the first release.
 
+## [Unreleased] — Occasion theme
+
+### Added
+
+- **Occasion theme** (Admin → Website → Occasion theme, `settings.manage`): festive looks for the public site for Christmas, New Year, Makar Sankranti/Pongal/Lohri, Republic Day, Holi, Eid, World Health Day, National Doctors' Day, Independence Day, Ganesh Chaturthi, Onam, Navratri/Durga Puja/Dussehra, Diwali and long weekends. Apply now, Back to normal look, staff-only Preview, Edit text and + Schedule per occasion.
+- **Automatic yearly schedule** in India time: fixed-date occasions repeat every year and moving festivals take their dates from a yearly table in `packages/shared/src/occasions.ts` (2026 to 2030, Eid and Onam to 2032). Staff can change or remove any row; the admin page warns when a coming year's dates are missing.
+- "What changes" switches: colours, greeting strip, decorations (respect reduced motion, once per visit), logo badge, banners (home, Find a Doctor, Clinics, Hospitals) and the light touches on dashboards and account pages. Listings, phone-number gating, forms and staff pages never change.
+- "How it's doing": cookieless counts of pages shown with the theme, taps on the greeting strip and banners, and callbacks/enquiries sent after a tap (`occasion_stats_daily`).
+
 ## [Unreleased] — WhatsApp leads and sales CRM
 
 ### Added

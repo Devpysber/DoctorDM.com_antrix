@@ -159,6 +159,8 @@ These are hand-written in the first migration and covered by `packages/database/
 - `site_traffic_daily (day, page_type, views)` and `listing_stats_daily (day, subject_kind, subject_id, views,
 whatsapp_opens)`: first-party, cookieless counters (IST days). No IP, user agent or visitor id is stored.
   `subject_id` has no foreign key so counts survive a listing merge or deletion.
+- `occasion_stats_daily (day, occasion_key, metric, count)`: cookieless counts for the occasion theme that
+  is live (`view`, `tap:greeting`, `tap:banner`, `lead`). No visitor identifiers.
 - `sales_prospects`: exactly one listing per row (CHECK), unique per institution and per professional;
   `city_id` (from the main branch address, for territories), `stage` (`NEW`, `CONTACTED`, `INTERESTED`,
   `CONVERTED`, `LOST`, `DO_NOT_CONTACT`), `owner_id`, `next_follow_up_at`, `last_contacted_at`, `last_outcome`,
@@ -216,6 +218,9 @@ imported row that neither side has confirmed (shown publicly as "not yet confirm
 `/admin/sales/settings/`); `sales.secret` the key that signs unsubscribe links; `sales.automations.lease` and
 `sales.automations.state` let only one process run the sales automations and remember the last scoring and
 digest.
+`site.occasion-theme` holds the occasion theme settings from `/admin/occasions/`: the "what changes"
+switches, edited greeting and banner text, auto-fill on or off, extra or changed schedule rows, and the
+Apply now / Back to normal look override. See `docs/occasion-themes.md`.
 
 ## Changing the schema
 

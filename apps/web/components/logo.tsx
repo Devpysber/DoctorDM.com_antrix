@@ -21,7 +21,11 @@ export function LogoMark({ className = 'h-8 w-8' }: { className?: string }) {
 export function Logo() {
   return (
     <Link href="/" className="flex items-center gap-2" aria-label="DoctorDM home">
-      <LogoMark />
+      <span className="relative">
+        <LogoMark />
+        {/* Occasion theme logo badge: an emoji set through --occasion-badge, empty otherwise. */}
+        <span className="occasion-badge" aria-hidden />
+      </span>
       <span className="font-heading text-xl font-bold tracking-tight text-secondary">
         Doctor<span className="text-primary">DM</span>
       </span>

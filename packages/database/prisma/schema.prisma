@@ -1573,6 +1573,19 @@ model SiteTrafficDaily {
   @@map("site_traffic_daily")
 }
 
+/// Occasion themes (admin "Occasion theme"): daily counts per occasion, no visitor identifiers.
+/// metric: `view` (page shown with the theme), `tap:<part>` (greeting strip, banner, logo badge),
+/// `lead` (a callback or enquiry sent in the same tab after a tap).
+model OccasionStatsDaily {
+  day         DateTime @db.Date
+  occasionKey String   @map("occasion_key")
+  metric      String
+  count       Int      @default(0)
+
+  @@id([day, occasionKey, metric])
+  @@map("occasion_stats_daily")
+}
+
 /// Daily results per listing: profile views and WhatsApp button opens. Leads are counted from
 /// the leads table. Used for the "what DoctorDM achieved for you" reports.
 model ListingStatsDaily {

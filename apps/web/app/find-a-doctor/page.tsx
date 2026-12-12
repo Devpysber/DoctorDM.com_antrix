@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Button } from '@doctordm/ui';
 import { FilterCheckbox, FilterPanel, FilterSelect } from '@/components/filter-panel';
 import { OrderingNote } from '@/components/ordering-note';
+import { OccasionBanner } from '@/components/occasion-theme';
 import { PageHeader } from '@/components/page-header';
 import { Pagination } from '@/components/pagination';
 import { ProfessionalCard } from '@/components/professional-card';
@@ -111,6 +112,7 @@ export default async function FindADoctorPage({ searchParams }: { searchParams: 
           />
         </FilterPanel>
       </PageHeader>
+      <OccasionBanner className="mt-6" />
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <section aria-labelledby="results-heading" className="min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
