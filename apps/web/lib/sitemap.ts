@@ -26,7 +26,6 @@ export const STATIC_PATHS = [
   '/locations/',
   '/professionals/',
   '/institutions/',
-  '/health-resources/',
   '/about/',
   '/contact/',
   '/verification-policy/',

@@ -3,13 +3,23 @@
 All notable changes to DoctorDM 2.0 are recorded here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow milestones until the first release.
 
-## [Unreleased] — SEO launch fixes
+## [Unreleased] — SEO and launch fixes
 
 ### Fixed
 
 - Canonical links on the home page and every fixed public page (directories, For Doctors, For Institutions, Locations, Specialties, policies), so search and filter variants such as `?q=` and `?page=` fold into one page in Google and Bing.
 - `pages.xml` now lists the For Doctors (`/professionals/`) and For Institutions pages, the main registration landing pages.
 - The sitemap index no longer points at an empty `professionals-1.xml` while no professional profile is public.
+- City pages no longer say "0 professionals" in their search description; empty doctor sections now invite local doctors to get listed or claim a profile.
+
+### Added
+
+- Full **Terms of Use**, **Privacy Notice** (DPDP Act 2023: purposes, recipients, cookies, retention, rights, Grievance Officer) and **Professional Policy** pages, and a real **Contact** page, replacing the "coming soon" notices. The Privacy Notice no longer says callback numbers are checked by SMS. Operator name, contact email and "last updated" date live in `apps/web/lib/legal.ts`.
+- Short redirect addresses for marketing: `/for-doctors`, `/doctors`, `/get-listed`, `/register`, `/for-clinics`, `/for-hospitals`.
+
+### Changed
+
+- Health Resources is out of the menus and the sitemap, and not indexed, until the first reviewed articles are published.
 
 ## [Unreleased] — Occasion theme
 

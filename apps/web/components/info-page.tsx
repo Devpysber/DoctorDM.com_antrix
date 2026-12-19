@@ -26,7 +26,7 @@ export function InfoPage({
           </Card>
         )}
         {children && (
-          <div className="space-y-4 text-[15px] leading-relaxed text-muted-foreground [&_h2]:mt-8 [&_h2]:text-xl [&_h2]:font-semibold [&_li]:ml-5 [&_li]:list-disc [&_strong]:text-secondary">
+          <div className="space-y-4 text-[15px] leading-relaxed text-muted-foreground [&_h2]:mt-8 [&_h2]:text-xl [&_h2]:font-semibold [&_li]:ml-5 [&_li]:list-disc [&_strong]:text-secondary [&_a]:font-medium [&_a]:text-primary [&_a]:underline">
             {children}
           </div>
         )}
