@@ -20,7 +20,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Changed
 
-- Health Resources is out of the menus and the sitemap, and not indexed, until the first reviewed articles are published.
+- Health Resources is out of the menus and the sitemap, and not indexed, until the first reviewed articles are published. The home page's "Healthcare resources: coming soon" section is removed too.
 
 ## [Unreleased] — Occasion theme
 

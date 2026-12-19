@@ -1,4 +1,4 @@
-import { Button, Card } from '@doctordm/ui';
+import { Button } from '@doctordm/ui';
 import {
   ArrowRight,
   BadgeCheck,
@@ -357,37 +357,6 @@ export default async function HomePage() {
           </Button>
         </div>
       </section>
-
-      {/* Section 8 — Healthcare resources */}
-      <Section
-        title="Healthcare resources"
-        intro="Educational articles reviewed by qualified medical reviewers. Coming soon."
-      >
-        <div className="grid gap-4 sm:grid-cols-3">
-          {[
-            [
-              'Understanding medical registration in India',
-              'What a registration number tells you, and how to check it.',
-            ],
-            [
-              'Choosing the right specialist',
-              'How specialties differ, and when a referral from a GP helps.',
-            ],
-            [
-              'Preparing for a consultation',
-              'Questions to ask and documents to bring to an appointment.',
-            ],
-          ].map(([title, text]) => (
-            <Card key={title} className="rounded-2xl p-6">
-              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Coming soon
-              </span>
-              <h3 className="mt-2 text-lg font-semibold">{title}</h3>
-              <p className="mt-2 text-sm text-muted-foreground">{text}</p>
-            </Card>
-          ))}
-        </div>
-      </Section>
 
       {/* Section 9 — Trust and transparency */}
       <Section
