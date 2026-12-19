@@ -4,11 +4,12 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import type {
-  ChangePasswordInput,
-  EmailChangeInput,
-  LoginInput,
-  RegisterInput,
+import {
+  type ChangePasswordInput,
+  type EmailChangeInput,
+  LEGAL_NOTICE_VERSION,
+  type LoginInput,
+  type RegisterInput,
 } from '@doctordm/validation';
 import * as argon2 from 'argon2';
 import { createHash, randomBytes } from 'node:crypto';
@@ -46,11 +47,21 @@ export class AuthService {
     if (await db.user.findUnique({ where: { email: input.email } })) {
       throw new ConflictException('An account with this email already exists. Log in instead.');
     }
+    const passwordHash = await argon2.hash(input.password, HASH_OPTIONS);
+    // DPDP Act 2023: keep proof of which notice the user agreed to, for which purpose, and when.
+    const consent = { noticeVersion: LEGAL_NOTICE_VERSION, ip: client.ip };
     const user = await db.user.create({
       data: {
         email: input.email,
         fullName: input.fullName,
-        passwordHash: await argon2.hash(input.password, HASH_OPTIONS),
+        passwordHash,
+        consents: {
+          create: [
+            { purpose: 'terms_of_use', ...consent },
+            { purpose: 'account_privacy_notice', ...consent },
+            { purpose: 'age_18_or_over', ...consent },
+          ],
+        },
       },
     });
     await this.audit.log({

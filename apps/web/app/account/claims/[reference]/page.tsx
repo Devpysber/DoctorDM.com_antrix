@@ -91,7 +91,7 @@ export default function ClaimStatusPage() {
         </div>
         <p className="mt-1 text-muted-foreground">
           {isInstitution ? 'Listing' : 'Profile'}:{' '}
-          {claim.professional && claim.createsListing && claim.status !== 'APPROVED' ? (
+          {claim.createsListing && claim.status !== 'APPROVED' ? (
             <span className="font-medium text-secondary">
               {name} <span className="text-muted-foreground">(goes live once approved)</span>
             </span>
@@ -190,8 +190,18 @@ export default function ClaimStatusPage() {
                     <dt className="text-xs text-muted-foreground">Designation</dt>
                     <dd className="font-medium text-secondary">{claim.designation}</dd>
                   </div>
+                  {claim.submittedRegistrationNumber && (
+                    <div>
+                      <dt className="text-xs text-muted-foreground">Registration number</dt>
+                      <dd className="font-mono font-medium text-secondary">
+                        {claim.submittedRegistrationNumber}
+                      </dd>
+                    </div>
+                  )}
                   <div className="sm:col-span-2">
-                    <dt className="text-xs text-muted-foreground">Registration details</dt>
+                    <dt className="text-xs text-muted-foreground">
+                      {claim.submittedRegistrationNumber ? 'Issued by' : 'Registration details'}
+                    </dt>
                     <dd className="font-medium text-secondary">
                       {claim.submittedRegistrationDetails}
                     </dd>

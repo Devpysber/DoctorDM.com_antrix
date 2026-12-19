@@ -32,7 +32,13 @@ describe('Changing the account email (e2e)', () => {
     return cookieOf(
       await http()
         .post('/api/v1/auth/register')
-        .send({ fullName: 'Email Changer', email, password: PASSWORD })
+        .send({
+          termsAccepted: true,
+          privacyConsent: true,
+          fullName: 'Email Changer',
+          email,
+          password: PASSWORD,
+        })
         .expect(201),
     );
   }

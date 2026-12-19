@@ -104,4 +104,21 @@ export class SeoService {
       });
     })().catch((err: unknown) => this.logger.warn(`IndexNow ping failed: ${String(err)}`));
   }
+
+  /** Same as notifyProfessionalChanged, for a clinic or hospital page. */
+  notifyInstitutionChanged(institutionId: string | null) {
+    const siteUrl = loadEnv().SITE_URL;
+    if (!institutionId || !siteUrl) return;
+    void (async () => {
+      const i = await this.prisma.db.institution.findFirst({
+        where: { id: institutionId, recordStatus: 'ACTIVE', visibility: 'PUBLIC', deletedAt: null },
+        select: { slug: true, type: true },
+      });
+      if (!i) return;
+      await pingIndexNow(this.prisma.db, {
+        siteUrl,
+        urls: [new URL(profilePath.institution(i.slug, i.type), siteUrl).toString()],
+      });
+    })().catch((err: unknown) => this.logger.warn(`IndexNow ping failed: ${String(err)}`));
+  }
 }

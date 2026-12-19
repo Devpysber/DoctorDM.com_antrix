@@ -417,6 +417,8 @@ model City {
   slug             String           @unique
   latitude         Decimal?         @db.Decimal(9, 6)
   longitude        Decimal?         @db.Decimal(9, 6)
+  /// Typed in by a listing applicant; hidden from public city lists until a listing there is live.
+  isUserSubmitted  Boolean          @default(false) @map("is_user_submitted")
   state            State            @relation(fields: [stateId], references: [id], onDelete: Restrict)
   localities       Locality[]
   addresses        Address[]
@@ -855,38 +857,40 @@ model ProfessionalInstitution {
 /// A claim targets exactly one professional or one institution (CHECK in SQL).
 /// Reference format DDM-CLM-YYYY-NNNNNN from the claim_reference_seq sequence.
 model Claim {
-  id                           String                    @id @default(uuid()) @db.Uuid
-  reference                    String                    @unique
+  id                           String                       @id @default(uuid()) @db.Uuid
+  reference                    String                       @unique
   type                         ClaimType
-  professionalId               String?                   @map("professional_id") @db.Uuid
-  institutionId                String?                   @map("institution_id") @db.Uuid
-  claimantUserId               String                    @map("claimant_user_id") @db.Uuid
-  status                       ClaimStatus               @default(DRAFT)
-  submittedFullName            String                    @map("submitted_full_name")
-  submittedEmail               String                    @map("submitted_email")
-  submittedMobile              String?                   @map("submitted_mobile")
-  submittedCity                String?                   @map("submitted_city")
+  professionalId               String?                      @map("professional_id") @db.Uuid
+  institutionId                String?                      @map("institution_id") @db.Uuid
+  claimantUserId               String                       @map("claimant_user_id") @db.Uuid
+  status                       ClaimStatus                  @default(DRAFT)
+  submittedFullName            String                       @map("submitted_full_name")
+  submittedEmail               String                       @map("submitted_email")
+  submittedMobile              String?                      @map("submitted_mobile")
+  submittedCity                String?                      @map("submitted_city")
   designation                  String?
-  registrationAuthorityId      String?                   @map("registration_authority_id") @db.Uuid
-  submittedRegistrationNumber  String?                   @map("submitted_registration_number")
-  submittedRegistrationDetails String?                   @map("submitted_registration_details")
-  declarationAcceptedAt        DateTime?                 @map("declaration_accepted_at") @db.Timestamptz(6)
-  privacyNoticeAcceptedAt      DateTime?                 @map("privacy_notice_accepted_at") @db.Timestamptz(6)
-  contactVerifiedAt            DateTime?                 @map("contact_verified_at") @db.Timestamptz(6)
-  submittedAt                  DateTime?                 @map("submitted_at") @db.Timestamptz(6)
-  decidedAt                    DateTime?                 @map("decided_at") @db.Timestamptz(6)
-  decidedById                  String?                   @map("decided_by_id") @db.Uuid
-  decisionReason               String?                   @map("decision_reason")
-  /// True when the claimant applied for a new listing (no existing profile). The professional
-  /// record stays HIDDEN until staff approve the application.
-  createsListing               Boolean                   @default(false) @map("creates_listing")
-  createdAt                    DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt                    DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
-  professional                 Professional?             @relation(fields: [professionalId], references: [id], onDelete: Restrict)
-  institution                  Institution?              @relation(fields: [institutionId], references: [id], onDelete: Restrict)
-  claimant                     User                      @relation("ClaimClaimant", fields: [claimantUserId], references: [id], onDelete: Restrict)
-  decidedBy                    User?                     @relation("ClaimDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
-  registrationAuthority        RegistrationAuthority?    @relation(fields: [registrationAuthorityId], references: [id], onDelete: Restrict)
+  registrationAuthorityId      String?                      @map("registration_authority_id") @db.Uuid
+  submittedRegistrationNumber  String?                      @map("submitted_registration_number")
+  submittedRegistrationDetails String?                      @map("submitted_registration_details")
+  /// Institution new listings: the kind of legal registration given (CEA / state licence or HFR ID).
+  submittedIdentifierScheme    InstitutionIdentifierScheme? @map("submitted_identifier_scheme")
+  declarationAcceptedAt        DateTime?                    @map("declaration_accepted_at") @db.Timestamptz(6)
+  privacyNoticeAcceptedAt      DateTime?                    @map("privacy_notice_accepted_at") @db.Timestamptz(6)
+  contactVerifiedAt            DateTime?                    @map("contact_verified_at") @db.Timestamptz(6)
+  submittedAt                  DateTime?                    @map("submitted_at") @db.Timestamptz(6)
+  decidedAt                    DateTime?                    @map("decided_at") @db.Timestamptz(6)
+  decidedById                  String?                      @map("decided_by_id") @db.Uuid
+  decisionReason               String?                      @map("decision_reason")
+  /// True when the claimant applied for a new listing (no existing profile). The professional or
+  /// institution record stays HIDDEN until staff approve the application.
+  createsListing               Boolean                      @default(false) @map("creates_listing")
+  createdAt                    DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                    DateTime                     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  professional                 Professional?                @relation(fields: [professionalId], references: [id], onDelete: Restrict)
+  institution                  Institution?                 @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  claimant                     User                         @relation("ClaimClaimant", fields: [claimantUserId], references: [id], onDelete: Restrict)
+  decidedBy                    User?                        @relation("ClaimDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  registrationAuthority        RegistrationAuthority?       @relation(fields: [registrationAuthorityId], references: [id], onDelete: Restrict)
   documents                    ClaimDocument[]
   verificationRecords          VerificationRecord[]
   events                       VerificationEvent[]

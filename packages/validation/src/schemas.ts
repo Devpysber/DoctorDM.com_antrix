@@ -73,10 +73,23 @@ export const passwordSchema = z
   .min(10, 'Use at least 10 characters')
   .max(128, 'Use at most 128 characters');
 
+/**
+ * Version of the Terms of Use and Privacy Policy shown at sign-up. Stored with each consent record
+ * (DPDP Act 2023 s.6: consent must be specific and provable). Bump it when either page changes in
+ * a way that needs fresh acceptance.
+ */
+export const LEGAL_NOTICE_VERSION = '2026-12-19';
+
 export const registerSchema = z.object({
   fullName: z.string().trim().min(2).max(200),
   email: emailSchema,
   password: passwordSchema,
+  /** Terms of Use accepted, and the user confirms they are 18 or older (DPDP Act s.9). */
+  termsAccepted: z.literal(true, {
+    message: 'Accept the Terms of Use and confirm you are 18 or older',
+  }),
+  /** Consent to the account privacy notice (DPDP Act s.5 and s.6). */
+  privacyConsent: z.literal(true, { message: 'You must agree to the privacy notice' }),
 });
 export type RegisterInput = z.infer<typeof registerSchema>;
 
@@ -135,6 +148,67 @@ export const newListingApplicationSchema = startProfessionalClaimSchema
     professionalTitle: z.string().trim().min(2).max(120),
   });
 export type NewListingApplicationInput = z.infer<typeof newListingApplicationSchema>;
+
+/** Kinds of establishment a clinic or hospital can register as. */
+export const INSTITUTION_TYPES = [
+  'CLINIC',
+  'HOSPITAL',
+  'DIAGNOSTIC_CENTRE',
+  'DENTAL_CLINIC',
+  'PHYSIOTHERAPY_CENTRE',
+  'HEALTHCARE_CENTRE',
+  'OTHER',
+] as const;
+
+/**
+ * The legal registration an applicant gives for a new clinic or hospital listing. In India a
+ * clinical establishment registers under the Clinical Establishments (Registration and
+ * Regulation) Act 2010 or the state's own act (for example a nursing home or private medical
+ * establishment act). The ABDM Health Facility Registry ID is accepted as an extra identifier.
+ */
+export const INSTITUTION_REGISTRATION_SCHEMES = [
+  'CLINICAL_ESTABLISHMENT_REGISTRATION',
+  'HFR_ID',
+] as const;
+
+/**
+ * A clinic, hospital or centre that is not on DoctorDM yet applies for a listing (PRD 8.4).
+ * The representative's details are the same as a claim; the rest describes the new record.
+ */
+export const newInstitutionListingSchema = startInstitutionClaimSchema
+  .omit({ institutionId: true, registrationDetails: true })
+  .extend({
+    name: z.string().trim().min(3).max(160),
+    type: z.enum(INSTITUTION_TYPES),
+    addressLine: z.string().trim().min(5).max(200),
+    stateId: uuidSchema,
+    city: z.string().trim().min(2).max(80),
+    postalCode: pinCodeSchema,
+    /** Patients' contact number for the listing. Shown only to signed-in visitors. */
+    publicPhone: z
+      .string()
+      .transform((v, ctx) => {
+        const mobile = normalizeIndianMobile(v);
+        if (mobile) return mobile;
+        const digits = v.replace(/\D/g, '');
+        // Landline with STD code, e.g. 020 2612 3456.
+        if (/^0[1-9]\d{8,10}$/.test(digits)) return digits;
+        ctx.addIssue({ code: 'custom', message: 'Enter a valid mobile or landline number' });
+        return z.NEVER;
+      })
+      .optional(),
+    website: z
+      .url({ protocol: /^https?$/, message: 'Enter a full web address, like https://…' })
+      .max(200)
+      .optional(),
+    registrationScheme: z.enum(INSTITUTION_REGISTRATION_SCHEMES),
+    registrationNumber: z.string().trim().min(3).max(60),
+    /** Who issued it, e.g. "District Registering Authority, Pune" or "State Health Department". */
+    registrationAuthority: z.string().trim().min(3).max(200),
+    /** Set after the applicant has seen similar listings and confirmed theirs is not one of them. */
+    confirmNotListed: z.boolean().optional(),
+  });
+export type NewInstitutionListingInput = z.infer<typeof newInstitutionListingSchema>;
 
 /** Documents every claim needs; a new listing also needs the degree certificate. */
 export const CLAIM_REQUIRED_DOCUMENTS = ['REGISTRATION_CERTIFICATE', 'GOVERNMENT_ID'] as const;

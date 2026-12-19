@@ -31,15 +31,20 @@ export async function listCities() {
     WHERE b.deleted_at IS NULL
     GROUP BY a.city_id`;
   const byCity = new Map(counts.map((c) => [c.city_id, c]));
-  return cities.map((c) => ({
-    id: c.id,
-    name: c.name,
-    slug: c.slug,
-    state: c.state.name,
-    localities: c.localities.map((l) => ({ id: l.id, name: l.name, slug: l.slug })),
-    professionals: Number(byCity.get(c.id)?.professionals ?? 0),
-    institutions: Number(byCity.get(c.id)?.institutions ?? 0),
-  }));
+  return (
+    cities
+      // A town added by a listing applicant appears only once a listing there is live.
+      .filter((c) => !c.isUserSubmitted || byCity.has(c.id))
+      .map((c) => ({
+        id: c.id,
+        name: c.name,
+        slug: c.slug,
+        state: c.state.name,
+        localities: c.localities.map((l) => ({ id: l.id, name: l.name, slug: l.slug })),
+        professionals: Number(byCity.get(c.id)?.professionals ?? 0),
+        institutions: Number(byCity.get(c.id)?.institutions ?? 0),
+      }))
+  );
 }
 
 export async function listSpecialties() {
@@ -372,6 +377,23 @@ export async function getInstitutionForClaim(slug: string) {
       },
     },
   });
+}
+
+/** States and their known cities, for the clinic and hospital registration form. */
+export async function listRegistrationLocations() {
+  const states = await db.state.findMany({
+    orderBy: { name: 'asc' },
+    select: {
+      id: true,
+      name: true,
+      cities: {
+        where: { isUserSubmitted: false },
+        orderBy: { name: 'asc' },
+        select: { name: true },
+      },
+    },
+  });
+  return states.map((s) => ({ id: s.id, name: s.name, cities: s.cities.map((c) => c.name) }));
 }
 
 /** Reference data for the new-listing form: categories, their councils and specialties. */

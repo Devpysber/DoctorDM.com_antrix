@@ -37,7 +37,13 @@ describe('Accounts and professional claims (e2e)', () => {
   async function registerVerified(email: string) {
     const res = await http()
       .post('/api/v1/auth/register')
-      .send({ fullName: 'Test User', email, password: PASSWORD })
+      .send({
+        termsAccepted: true,
+        privacyConsent: true,
+        fullName: 'Test User',
+        email,
+        password: PASSWORD,
+      })
       .expect(201);
     const cookie = cookieOf(res);
     await http()
@@ -86,7 +92,13 @@ describe('Accounts and professional claims (e2e)', () => {
     it('registers, sets an http-only session cookie, and starts unverified', async () => {
       const res = await http()
         .post('/api/v1/auth/register')
-        .send({ fullName: 'New User', email: 'New.User@Example.test', password: PASSWORD })
+        .send({
+          termsAccepted: true,
+          privacyConsent: true,
+          fullName: 'New User',
+          email: 'New.User@Example.test',
+          password: PASSWORD,
+        })
         .expect(201);
       const raw = (res.headers['set-cookie'] as unknown as string[]).join(';');
       expect(raw).toMatch(/HttpOnly/);
@@ -100,11 +112,23 @@ describe('Accounts and professional claims (e2e)', () => {
     it('rejects a duplicate email and a short password', async () => {
       await http()
         .post('/api/v1/auth/register')
-        .send({ fullName: 'X Y', email: 'new.user@example.test', password: PASSWORD })
+        .send({
+          termsAccepted: true,
+          privacyConsent: true,
+          fullName: 'X Y',
+          email: 'new.user@example.test',
+          password: PASSWORD,
+        })
         .expect(409);
       await http()
         .post('/api/v1/auth/register')
-        .send({ fullName: 'X Y', email: 'short@example.test', password: 'short' })
+        .send({
+          termsAccepted: true,
+          privacyConsent: true,
+          fullName: 'X Y',
+          email: 'short@example.test',
+          password: 'short',
+        })
         .expect(400);
     });
 
@@ -153,9 +177,13 @@ describe('Accounts and professional claims (e2e)', () => {
     let reference: string;
 
     it('requires a verified account email', async () => {
-      const res = await http()
-        .post('/api/v1/auth/register')
-        .send({ fullName: 'Unverified', email: 'unverified@example.test', password: PASSWORD });
+      const res = await http().post('/api/v1/auth/register').send({
+        termsAccepted: true,
+        privacyConsent: true,
+        fullName: 'Unverified',
+        email: 'unverified@example.test',
+        password: PASSWORD,
+      });
       await http()
         .post('/api/v1/claims/professional')
         .set('Cookie', cookieOf(res))

@@ -37,7 +37,13 @@ describe('Professional dashboard and profile changes (e2e)', () => {
   async function registerVerified(email: string) {
     const res = await http()
       .post('/api/v1/auth/register')
-      .send({ fullName: 'Test User', email, password: PASSWORD })
+      .send({
+        termsAccepted: true,
+        privacyConsent: true,
+        fullName: 'Test User',
+        email,
+        password: PASSWORD,
+      })
       .expect(201);
     const cookie = cookieOf(res);
     await http()

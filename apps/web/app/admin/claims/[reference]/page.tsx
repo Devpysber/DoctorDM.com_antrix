@@ -16,6 +16,11 @@ import {
   splitSampleName,
 } from '@/lib/format';
 
+const IDENTIFIER_SCHEME_TEXT: Record<string, string> = {
+  CLINICAL_ESTABLISHMENT_REGISTRATION: 'Clinical establishment registration / state licence',
+  HFR_ID: 'ABDM Health Facility Registry ID',
+};
+
 type ReviewClaim = {
   id: string;
   reference: string;
@@ -29,6 +34,7 @@ type ReviewClaim = {
   type: 'PROFESSIONAL' | 'INSTITUTION';
   designation: string | null;
   submittedRegistrationDetails: string | null;
+  submittedIdentifierScheme?: string | null;
   institution: {
     name: string;
     slug: string;
@@ -157,7 +163,16 @@ export default function ReviewClaimPage() {
           <h1 className="font-mono text-2xl font-bold">{claim.reference}</h1>
           <StatusPill status={claim.status} />
         </div>
-        {claim.createsListing && (
+        {claim.createsListing && claim.institution && (
+          <p className="mt-3 rounded-md border border-primary/30 bg-primary-soft p-3 text-sm text-secondary">
+            <strong>New clinic or hospital registration.</strong> This establishment was not on
+            DoctorDM before. The listing below was created from the application and stays hidden
+            until you approve. Check the registration under the Clinical Establishments Act or the
+            state licence against the uploaded certificate and, where possible, the state or
+            national register, and confirm the representative&apos;s authorisation letter.
+          </p>
+        )}
+        {claim.createsListing && claim.professional && (
           <p className="mt-3 rounded-md border border-primary/30 bg-primary-soft p-3 text-sm text-secondary">
             <strong>New listing application.</strong> This doctor was not on DoctorDM before. The
             profile below was created from their application and stays hidden until you approve.
@@ -312,9 +327,23 @@ function InstitutionCompare({ claim }: { claim: ReviewClaim }) {
       <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
         <Item k="Representative" v={`${claim.submittedFullName}, ${claim.designation ?? '—'}`} />
         <Item k="Official email" v={claim.submittedEmail} />
-        <div className="sm:col-span-2">
-          <Item k="Registration details submitted" v={claim.submittedRegistrationDetails ?? '—'} />
-        </div>
+        {claim.submittedIdentifierScheme ? (
+          <>
+            <Item
+              k="Registration submitted"
+              v={`${IDENTIFIER_SCHEME_TEXT[claim.submittedIdentifierScheme] ?? claim.submittedIdentifierScheme}: ${claim.submittedRegistrationNumber ?? '—'}`}
+            />
+            <Item k="Issued by" v={claim.submittedRegistrationDetails ?? '—'} />
+            <Item k="Representative mobile" v={claim.submittedMobile ?? '—'} />
+          </>
+        ) : (
+          <div className="sm:col-span-2">
+            <Item
+              k="Registration details submitted"
+              v={claim.submittedRegistrationDetails ?? '—'}
+            />
+          </div>
+        )}
         <div className="sm:col-span-2">
           <Item
             k="Registrations on DoctorDM"
