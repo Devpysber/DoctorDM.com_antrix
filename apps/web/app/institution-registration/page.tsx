@@ -21,6 +21,8 @@ export const metadata: Metadata = {
   title: 'Register your clinic or hospital',
   description:
     'List a clinic, hospital, diagnostic centre or other healthcare establishment on DoctorDM for free. Every registration is checked by our verification team before it goes live.',
+  // Search variants (?q=) fold into the one page.
+  alternates: { canonical: '/institution-registration/' },
 };
 
 const STEPS = [

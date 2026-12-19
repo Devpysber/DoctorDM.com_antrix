@@ -18,6 +18,31 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Approval of a new clinic or hospital publishes it and records its registration as an `institution_identifiers` row; suspension hides it again. IndexNow is pinged for institution pages too.
 - The claim page's "no listing matches" for clinics now links to registration instead of the contact page.
 
+## [Unreleased] — Dependency security patches
+
+### Security
+
+- Patched the 37 dependency vulnerabilities reported by Hostinger's scanner (2026-12-19): `next` 16.5.3, `nodemailer` 10.6.8, and pnpm overrides for transitive packages: `mysql2` 3.27.0 (via prisma, unused at runtime), `effect` 3.22.x (via @prisma/config), `unzipper` 0.12.5 and `uuid` 11.1.1 (via exceljs), `glob` 14 and `minimatch` 11 (via exceljs/archiver and dev tooling). `pnpm audit` reports no known vulnerabilities.
+
+## [Unreleased] — SEO and launch fixes
+
+### Fixed
+
+- Canonical links on the home page and every fixed public page (directories, For Doctors, For Institutions, Locations, Specialties, policies), so search and filter variants such as `?q=` and `?page=` fold into one page in Google and Bing.
+- `pages.xml` now lists the For Doctors (`/professionals/`) and For Institutions pages, the main registration landing pages.
+- The sitemap index no longer points at an empty `professionals-1.xml` while no professional profile is public.
+- Link previews (WhatsApp, Facebook, LinkedIn) of fixed pages showed the home page's title and URL; they now use the page's own title and description.
+- City pages no longer say "0 professionals" in their search description; empty doctor sections now invite local doctors to get listed or claim a profile.
+
+### Added
+
+- Full **Terms of Use**, **Privacy Notice** (DPDP Act 2023: purposes, recipients, cookies, retention, rights, Grievance Officer) and **Professional Policy** pages, and a real **Contact** page, replacing the "coming soon" notices. The Privacy Notice no longer says callback numbers are checked by SMS. Operator name, contact email and "last updated" date live in `apps/web/lib/legal.ts`.
+- Short redirect addresses for marketing: `/for-doctors`, `/doctors`, `/get-listed`, `/register`, `/for-clinics`, `/for-hospitals`.
+
+### Changed
+
+- Health Resources is out of the menus and the sitemap, and not indexed, until the first reviewed articles are published. The home page's "Healthcare resources: coming soon" section is removed too.
+
 ## [Unreleased] — Occasion theme
 
 ### Added

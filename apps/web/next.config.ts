@@ -29,6 +29,17 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ['@doctordm/database', 'pg', '@prisma/adapter-pg'],
   // The browser talks to the API through the web origin, so the session cookie is first-party
   // and same-site, and no CORS is needed.
+  // Short, easy-to-say addresses for posters, WhatsApp messages and ads.
+  async redirects() {
+    return [
+      { source: '/for-doctors', destination: '/professionals/', permanent: true },
+      { source: '/doctors', destination: '/professionals/', permanent: true },
+      { source: '/get-listed', destination: '/claim-profile/new/', permanent: true },
+      { source: '/register', destination: '/signup/', permanent: true },
+      { source: '/for-clinics', destination: '/institutions/', permanent: true },
+      { source: '/for-hospitals', destination: '/institutions/', permanent: true },
+    ];
+  },
   async rewrites() {
     const api = process.env.API_BASE_URL ?? 'http://localhost:4000/api/v1';
     return [{ source: '/api/v1/:path*', destination: `${api}/:path*` }];

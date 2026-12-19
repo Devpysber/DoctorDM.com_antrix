@@ -24,7 +24,8 @@ export const STATIC_PATHS = [
   '/hospitals/',
   '/specialties/',
   '/locations/',
-  '/health-resources/',
+  '/professionals/',
+  '/institutions/',
   '/about/',
   '/contact/',
   '/verification-policy/',
@@ -39,7 +40,8 @@ export async function sitemapIndexEntries(): Promise<SitemapEntry[]> {
     db.professional.aggregate({ where: PUBLIC_LIVE, _count: true, _max: { updatedAt: true } }),
     db.institution.aggregate({ where: PUBLIC_LIVE, _count: true, _max: { updatedAt: true } }),
   ]);
-  const chunks = (n: number) => Math.max(1, Math.ceil(n / SITEMAP_CHUNK));
+  // No child sitemap for a kind with no public records yet, so crawlers are not sent to empty files.
+  const chunks = (n: number) => Math.ceil(n / SITEMAP_CHUNK);
   return [
     { loc: absoluteUrl('/sitemaps/pages.xml') },
     { loc: absoluteUrl('/sitemaps/locations.xml') },

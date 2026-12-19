@@ -5,7 +5,6 @@ export const MAIN_NAV = [
   { href: '/hospitals/', label: 'Hospitals' },
   { href: '/specialties/', label: 'Specialties' },
   { href: '/locations/', label: 'Locations' },
-  { href: '/health-resources/', label: 'Health Resources' },
 ] as const;
 
 export const AUDIENCE_NAV = [
@@ -20,7 +19,6 @@ export const FOOTER_NAV = {
     { href: '/hospitals/', label: 'Find a Hospital' },
     { href: '/specialties/', label: 'Specialties' },
     { href: '/locations/', label: 'Locations' },
-    { href: '/health-resources/', label: 'Healthcare Resources' },
   ],
   'For providers': [
     { href: '/claim-profile/', label: 'Claim Your Profile' },
