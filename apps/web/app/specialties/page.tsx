@@ -5,7 +5,10 @@ import { SpecialtyIcon } from '@/components/specialty-icon';
 import { listSpecialties } from '@/lib/directory';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Specialties' };
+export const metadata: Metadata = {
+  title: 'Specialties',
+  alternates: { canonical: '/specialties/' },
+};
 
 export default async function SpecialtiesPage() {
   const specialties = await listSpecialties();

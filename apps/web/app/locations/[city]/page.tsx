@@ -15,7 +15,15 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const { city } = await params;
   const c = (await listCities()).find((x) => x.slug === city);
   if (!c) return { title: 'Not found' };
-  const description = `Find doctors, clinics and hospitals in ${c.name}, ${c.state}: ${c.professionals} professionals and ${c.institutions} clinics and hospitals listed, with qualifications, addresses and verification status.`;
+  const listed = [
+    c.professionals > 0
+      ? `${c.professionals} healthcare professional${c.professionals === 1 ? '' : 's'}`
+      : '',
+    c.institutions > 0 ? `${c.institutions} clinics and hospitals` : '',
+  ]
+    .filter(Boolean)
+    .join(' and ');
+  const description = `Find doctors, clinics and hospitals in ${c.name}, ${c.state}${listed ? `: ${listed} listed` : ''}, with addresses, timings, qualifications and verification status.`;
   const path = `/locations/${city}/`;
   return {
     title: `Doctors, clinics and hospitals in ${c.name}`,

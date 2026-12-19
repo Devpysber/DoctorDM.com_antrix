@@ -22,6 +22,7 @@ export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
   title: 'Find a Doctor',
   description: 'Search healthcare professionals by name, specialty, city and locality.',
+  alternates: { canonical: '/find-a-doctor/' },
 };
 
 type Params = {

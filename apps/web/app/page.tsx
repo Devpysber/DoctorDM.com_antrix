@@ -15,6 +15,7 @@ import {
   MessageSquareWarning,
   ShieldCheck,
 } from 'lucide-react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { InstitutionCard } from '@/components/institution-card';
 import { SearchForm } from '@/components/search-form';
@@ -22,8 +23,13 @@ import { Section } from '@/components/section';
 import { SpecialtyIcon } from '@/components/specialty-icon';
 import { directoryTotals, listCities, listSpecialties, searchInstitutions } from '@/lib/directory';
 import { OccasionBanner } from '@/components/occasion-theme';
+import { openGraph, SITE_DESCRIPTION, SITE_NAME } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
+export const metadata: Metadata = {
+  alternates: { canonical: '/' },
+  openGraph: openGraph({ path: '/', title: SITE_NAME, description: SITE_DESCRIPTION }),
+};
 
 /** PRD 5.2, section 3: the specialties featured on the homepage. */
 const FEATURED_SPECIALTIES = [

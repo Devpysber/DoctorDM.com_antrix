@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
 import { InfoPage } from '@/components/info-page';
 
-export const metadata: Metadata = { title: 'About DoctorDM' };
+export const metadata: Metadata = {
+  title: 'About DoctorDM',
+  alternates: { canonical: '/about/' },
+};
 
 export default function AboutDoctordmPage() {
   return (
