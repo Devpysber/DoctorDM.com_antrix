@@ -13,7 +13,7 @@ import { PageBeacon, WhatsAppButton } from '@/components/whatsapp-button';
 import { getWhatsAppEnabled } from '@/lib/sales-settings';
 import { getLiveOccasion } from '@/lib/occasion-theme';
 import { getSeoSettings } from '@/lib/seo-settings';
-import { indexingAllowed, SITE_DESCRIPTION, SITE_NAME, SITE_URL, openGraph } from '@/lib/site';
+import { indexingAllowed, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from '@/lib/site';
 import './globals.css';
 
 const body = Inter({ subsets: ['latin'], variable: '--font-body', display: 'swap' });
@@ -36,7 +36,14 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     description: SITE_DESCRIPTION,
     applicationName: SITE_NAME,
-    openGraph: openGraph({ path: '/', title: SITE_NAME, description: SITE_DESCRIPTION }),
+    // Site-wide share defaults only. A page that sets no openGraph of its own must not inherit the
+    // home page's og:url and title, so link previews fall back to that page's own title and URL.
+    openGraph: {
+      type: 'website',
+      siteName: SITE_NAME,
+      locale: 'en_IN',
+      images: [{ url: '/og/site.png', width: 1200, height: 630, alt: SITE_NAME }],
+    },
     twitter: { card: 'summary_large_image' },
     verification: {
       google: seo.googleSiteVerification || undefined,

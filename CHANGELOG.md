@@ -10,6 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Canonical links on the home page and every fixed public page (directories, For Doctors, For Institutions, Locations, Specialties, policies), so search and filter variants such as `?q=` and `?page=` fold into one page in Google and Bing.
 - `pages.xml` now lists the For Doctors (`/professionals/`) and For Institutions pages, the main registration landing pages.
 - The sitemap index no longer points at an empty `professionals-1.xml` while no professional profile is public.
+- Link previews (WhatsApp, Facebook, LinkedIn) of fixed pages showed the home page's title and URL; they now use the page's own title and description.
 - City pages no longer say "0 professionals" in their search description; empty doctor sections now invite local doctors to get listed or claim a profile.
 
 ### Added
