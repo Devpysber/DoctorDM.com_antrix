@@ -38,6 +38,13 @@ type WebhookBody = {
  * looking at when there is one. The chat then opens with a message that quotes the listing and
  * a reference code, so staff can match the conversation to the lead.
  */
+/** The pages for doctors and clinics (ads land here): the chat is about listing, not care. */
+export function isProfessionalPage(pagePath: string | null | undefined): boolean {
+  return /^\/(professionals|institutions|institution-registration|claim-profile)(\/|$)/.test(
+    pagePath ?? '',
+  );
+}
+
 @Injectable()
 export class WhatsAppService {
   private readonly logger = new Logger(WhatsAppService.name);
@@ -132,7 +139,11 @@ export class WhatsAppService {
     const name = listingName?.replace(/^\[SAMPLE\]\s*/, '');
     const text = [
       `Hi DoctorDM, I'm ${input.name}.`,
-      name ? `I'd like help with ${name}: ${listingUrl}` : `I need help finding healthcare.`,
+      name
+        ? `I'd like help with ${name}: ${listingUrl}`
+        : isProfessionalPage(input.pagePath)
+          ? `I'm a doctor / clinic and would like help with my free DoctorDM profile.`
+          : `I need help finding healthcare.`,
       input.need ? input.need : null,
       `(Ref ${refCode})`,
     ]

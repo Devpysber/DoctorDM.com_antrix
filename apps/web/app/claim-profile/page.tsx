@@ -113,15 +113,15 @@ export default async function ClaimProfilePage({
                 })}
               </ul>
               {results.total === 0 && (
-                <Card className="p-6 text-sm text-muted-foreground">
-                  No profile matches. Check the spelling, or{' '}
-                  <Link
-                    href="/claim-profile/new/"
-                    className="font-semibold text-primary hover:underline"
-                  >
-                    apply for a new listing
-                  </Link>{' '}
-                  if you are not on DoctorDM yet.
+                <Card className="p-6">
+                  <p className="font-semibold text-secondary">You are not on DoctorDM yet.</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Check the spelling, or create your free profile now. Our team checks your
+                    registration against the official council register before it goes live.
+                  </p>
+                  <Button asChild className="mt-4">
+                    <Link href="/claim-profile/new/">Create my free profile</Link>
+                  </Button>
                 </Card>
               )}
               {results.total > 0 && (

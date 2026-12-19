@@ -335,7 +335,10 @@ function DocumentsStep({ claim, onChange }: { claim: Claim; onChange: () => Prom
           ))}
         </ul>
       )}
+      {/* Keyed on the next missing document, so after each upload the type moves on to it
+          (form.reset() alone would put back the first default and re-upload the same type). */}
       <form
+        key={missing[0] ?? 'OTHER'}
         onSubmit={upload}
         className="mt-5 grid gap-3 rounded-md bg-muted p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
       >

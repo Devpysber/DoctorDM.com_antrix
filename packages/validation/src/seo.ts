@@ -45,6 +45,15 @@ export const seoSettingsSchema = z.object({
     .toLowerCase()
     .regex(/^([a-z0-9]{6,20})?$/, 'A Clarity project ID is 6–20 letters and digits')
     .default(''),
+  /**
+   * Meta Pixel ID (digits only, from Meta Events Manager). Loads only with the visitor's
+   * advertising consent, and only on the pages for doctors and clinics.
+   */
+  metaPixelId: z
+    .string()
+    .trim()
+    .regex(/^(\d{10,20})?$/, 'A Meta Pixel ID is 10–20 digits')
+    .default(''),
   /** Ping IndexNow (Bing, Yandex and others) when profiles are published or change. */
   indexNowEnabled: z.boolean().default(true),
   /** Let AI search and AI training crawlers (GPTBot, PerplexityBot, Google-Extended…) read the site. */

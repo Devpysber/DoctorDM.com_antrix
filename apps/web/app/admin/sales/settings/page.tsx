@@ -202,6 +202,60 @@ export default function SalesSettingsPage() {
           {run && <span className="text-muted-foreground">{run}</span>}
         </div>
       </Card>
+      <OptOutsCard />
     </div>
+  );
+}
+
+/**
+ * Addresses that unsubscribed on /unsubscribe/ (linked from outreach emails). Automated emails
+ * skip them already; remove them from any list before sending outreach by hand.
+ */
+function OptOutsCard() {
+  const [items, setItems] = useState<{ emailNormalized: string; createdAt: string }[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    api<{ items: { emailNormalized: string; createdAt: string }[] }>('/sales/opt-outs')
+      .then((d) => setItems(d.items))
+      .catch((err: unknown) =>
+        setError(err instanceof ApiError ? err.message : 'Could not load opt-outs.'),
+      );
+  }, []);
+
+  function download() {
+    if (!items) return;
+    const csv = [
+      'email,unsubscribed_at',
+      ...items.map((i) => `${i.emailNormalized},${i.createdAt}`),
+    ];
+    const url = URL.createObjectURL(new Blob([csv.join('\n')], { type: 'text/csv' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'doctordm-email-opt-outs.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  return (
+    <Card className="space-y-3 p-5 text-sm">
+      <h2 className="text-lg font-semibold">Email opt-outs</h2>
+      <p>
+        Put <strong>https://doctordm.com/unsubscribe/</strong> at the bottom of every outreach
+        email. Addresses entered there never get automated emails again. Before you send a campaign
+        by hand, remove these addresses from your list.
+      </p>
+      <FormError message={error} />
+      {items && (
+        <div className="flex flex-wrap items-center gap-3">
+          <span>
+            {items.length} {items.length === 1 ? 'address' : 'addresses'}
+          </span>
+          <Button variant="outline" onClick={download} disabled={items.length === 0}>
+            Download CSV
+          </Button>
+        </div>
+      )}
+    </Card>
   );
 }

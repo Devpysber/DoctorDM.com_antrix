@@ -167,7 +167,12 @@ export function exitWhenInitialDataArrives(dataRoot, intervalMs = 60_000) {
   return timer;
 }
 
-export function preparePersistentDatabase({ dataRoot, migrationsDir }) {
+export function preparePersistentDatabase({
+  dataRoot,
+  migrationsDir,
+  onUnavailable = () => {},
+  onAvailable = () => {},
+}) {
   if (!path.isAbsolute(dataRoot)) throw new Error('DDM_DATA_DIR must be an absolute path');
   fs.mkdirSync(dataRoot, { recursive: true, mode: 0o700 });
   const pgdata = path.join(dataRoot, 'pgdata');
@@ -290,16 +295,27 @@ export function preparePersistentDatabase({ dataRoot, migrationsDir }) {
     if (tryLock(lockFile)) return becomeOwner();
     console.log('Another app process owns the database; using its socket');
     // Take over once that process has gone (a redeploy stops it shortly after this one starts).
+    // Checked often, and requests are held (onUnavailable) while the socket is missing, so the
+    // handover does not show visitors an error page.
     await new Promise((resolve) => {
+      if (fs.existsSync(socketPath)) resolve();
       const timer = setInterval(() => {
         if (fs.existsSync(socketPath)) resolve();
+        else onUnavailable();
         if (!tryLock(lockFile)) return;
         clearInterval(timer);
-        becomeOwner().then(resolve, (e) => {
-          console.error('Database takeover failed', e);
-          process.exit(1);
-        });
-      }, 2_000);
+        onUnavailable();
+        becomeOwner().then(
+          () => {
+            onAvailable();
+            resolve();
+          },
+          (e) => {
+            console.error('Database takeover failed', e);
+            process.exit(1);
+          },
+        );
+      }, 500);
     });
   }
 

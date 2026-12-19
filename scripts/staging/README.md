@@ -84,3 +84,11 @@ connections from interleaving inside a transaction or an extended-protocol excha
 
 This is a staging setup. Before doctordm.com launches, move the data to managed PostgreSQL
 (PostGIS + `pg_trgm`) with `pg_dump` from a backup.
+
+## Cold starts and redeploys
+
+The host starts the app on the first request after it has been idle, and Next.js listens before the
+database is open. `server.mjs` holds every page and `/api/*` request until the database (and API) are ready,
+so that first visitor waits a few seconds instead of getting an error page. If start-up takes longer than
+`DDM_READY_TIMEOUT_MS` (default 45 000) the visitor gets a "starting up" page that refreshes itself. The log
+line `Accepting page requests (database opened in … ms)` shows how long start-up took.

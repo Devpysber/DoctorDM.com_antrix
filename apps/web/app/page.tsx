@@ -99,7 +99,7 @@ const STEPS = [
   {
     icon: ShieldCheck,
     title: 'Check what is verified',
-    text: 'Each profile shows qualifications and registration, and says exactly what DoctorDM checked and when.',
+    text: 'Each profile says what DoctorDM has checked and when, and clearly marks what has not been checked yet.',
   },
   {
     icon: Navigation,
@@ -143,15 +143,15 @@ export default async function HomePage() {
               checked
             </p>
             <h1 className="mt-6 text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">
-              Find the right doctor,
+              Find doctors, clinics and hospitals,
               <br className="hidden sm:block" />{' '}
               <span className="bg-gradient-to-r from-primary to-sky-500 bg-clip-text text-transparent">
-                with the facts checked.
+                with the facts made clear.
               </span>
             </h1>
             <p className="mx-auto mt-5 max-w-2xl text-lg text-muted-foreground">
-              Search healthcare professionals, clinics and hospitals across India. See their
-              qualifications, registration and practice locations in one place.
+              Search clinics, hospitals and healthcare professionals across India. See addresses,
+              timings and exactly what has been verified, in one place.
             </p>
           </div>
           <div className="mx-auto mt-9 max-w-5xl">

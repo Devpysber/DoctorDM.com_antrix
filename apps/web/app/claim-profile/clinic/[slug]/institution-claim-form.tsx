@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useState } from 'react';
 import { Field, FormError, TextInput, inputCls } from '@/components/form';
 import { api, ApiError, fieldErrors, getMe, type Me } from '@/lib/client-api';
+import { trackAd } from '@/lib/analytics';
 
 export function InstitutionClaimForm({
   institutionId,
@@ -81,6 +82,7 @@ export function InstitutionClaimForm({
           privacyNoticeAccepted: f.get('privacyNoticeAccepted') === 'on',
         },
       });
+      trackAd('Lead');
       router.push(`/account/claims/${claim.reference}/`);
     } catch (err) {
       const fe = fieldErrors(err);

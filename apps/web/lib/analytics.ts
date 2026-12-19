@@ -25,3 +25,29 @@ export function track(event: AnalyticsEvent, params: Params = {}) {
 export function isPrivatePath(pathname: string): boolean {
   return /^\/(admin|account|claim-profile|verify-email|login|signup)(\/|$)/.test(pathname);
 }
+
+/**
+ * Pages where the Meta Pixel may run (with the visitor's advertising consent): the pages for
+ * doctors and clinics that DoctorDM's ads point to, and the claim and sign-up steps after them.
+ * Never patient search, listing or profile pages: what a patient looks for is health data, and
+ * it is not shared with an ad platform.
+ */
+export function isAdAudiencePath(pathname: string): boolean {
+  return /^\/(professionals|institutions|claim-profile|institution-registration|signup)(\/|$)/.test(
+    pathname,
+  );
+}
+
+export type AdEvent = 'Lead' | 'CompleteRegistration';
+type Fbq = (...args: unknown[]) => void;
+
+/**
+ * Sends a Meta Pixel standard event, only if the pixel is loaded (consent given) and the visitor
+ * is on an ad-audience page. No parameters: never names, contact details or registration data.
+ */
+export function trackAd(event: AdEvent) {
+  if (typeof window === 'undefined') return;
+  if (!isAdAudiencePath(window.location.pathname)) return;
+  const fbq = (window as unknown as { fbq?: Fbq }).fbq;
+  fbq?.('track', event);
+}

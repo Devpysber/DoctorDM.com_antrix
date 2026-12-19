@@ -96,11 +96,11 @@ const FAQS = [
   },
   {
     q: 'Does DoctorDM show patient ratings or reviews?',
-    a: 'No. DoctorDM shows factual, verified professional information only.',
+    a: 'No. DoctorDM shows factual information only, and each profile says what has been verified and what has not.',
   },
   {
     q: 'Can patients consult me online through DoctorDM?',
-    a: 'Not at the moment. DoctorDM is a directory of verified professional information. Patients use your listed practice details to find and contact you.',
+    a: 'No. DoctorDM is a directory, not a telemedicine or prescription service. Patients use your listed practice details to find and contact you. If you already consult online through your own service, you can list that on your profile once your registration is verified.',
   },
   {
     q: 'Who can see my registration number and documents?',

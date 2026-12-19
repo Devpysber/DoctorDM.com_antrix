@@ -8,6 +8,7 @@ import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Field, FormError, Select, TextInput } from '@/components/form';
 import { api, ApiError, fieldErrors, getMe, type Me } from '@/lib/client-api';
 import { institutionTypeText } from '@/lib/format';
+import { trackAd } from '@/lib/analytics';
 
 type StateOption = { id: string; name: string; cities: string[] };
 type Match = { name: string; slug: string; type: string; isClaimed: boolean };
@@ -114,6 +115,7 @@ export function InstitutionRegistrationForm({ states }: { states: StateOption[] 
           ...(confirmNotListed && { confirmNotListed: true }),
         },
       });
+      trackAd('Lead');
       router.push(`/account/claims/${claim.reference}/`);
     } catch (err) {
       const found =

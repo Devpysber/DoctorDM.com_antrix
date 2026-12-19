@@ -16,6 +16,8 @@ type Listing = { kind: 'institution' | 'professional'; slug: string; name: strin
 /** Pages where the floating button would get in the way of staff or account work. */
 const HIDDEN =
   /^\/(admin|account|dashboard|claim-profile|login|signup|verify-email|email-preferences)(\/|$)/;
+/** Pages for doctors and clinics (where ads land): the chat is about getting listed. */
+const FOR_PROFESSIONALS = /^\/(professionals|institutions|institution-registration)(\/|$)/;
 /** Profile pages have a fixed action bar at the bottom on phones: sit above it. */
 const PROFILE = /^\/(hospital|clinic|professional)\/[^/]+\/?$/;
 
@@ -85,12 +87,26 @@ export function WhatsAppButton({ enabled }: { enabled: boolean }) {
         <MessageCircle className="h-6 w-6" aria-hidden />
         <span className="hidden sm:inline">WhatsApp us</span>
       </button>
-      {open && <WhatsAppDialog listing={listing} onClose={() => setOpen(false)} />}
+      {open && (
+        <WhatsAppDialog
+          listing={listing}
+          forProfessionals={FOR_PROFESSIONALS.test(pathname)}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </>
   );
 }
 
-function WhatsAppDialog({ listing, onClose }: { listing: Listing | null; onClose: () => void }) {
+function WhatsAppDialog({
+  listing,
+  forProfessionals = false,
+  onClose,
+}: {
+  listing: Listing | null;
+  forProfessionals?: boolean;
+  onClose: () => void;
+}) {
   const [form, setForm] = useState({ name: '', phone: '', email: '', need: '', website: '' });
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -164,7 +180,9 @@ function WhatsAppDialog({ listing, onClose }: { listing: Listing | null; onClose
             <p className="mt-1 text-sm text-muted-foreground">
               {name
                 ? `Ask DoctorDM about ${name}. We'll help you reach them.`
-                : 'Ask DoctorDM to help you find a doctor, clinic or hospital.'}
+                : forProfessionals
+                  ? 'Questions about getting listed or claiming your free profile? Our team will help on WhatsApp.'
+                  : 'Ask DoctorDM to help you find a doctor, clinic or hospital.'}
             </p>
           </div>
           <button
@@ -222,7 +240,11 @@ function WhatsAppDialog({ listing, onClose }: { listing: Listing | null; onClose
             <Field
               label="What do you need? (optional)"
               error={fields.need}
-              hint="For example: an appointment, timings, fees. Please don't share medical reports here."
+              hint={
+                forProfessionals
+                  ? 'For example: my clinic is listed and I want to claim it.'
+                  : "For example: an appointment, timings, fees. Please don't share medical reports here."
+              }
             >
               <textarea
                 value={form.need}

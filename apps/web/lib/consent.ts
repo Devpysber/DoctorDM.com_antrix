@@ -9,7 +9,7 @@ import { useSyncExternalStore } from 'react';
  *
  * Bump CONSENT_VERSION when the purposes change, so every visitor is asked again.
  */
-export const CONSENT_VERSION = 1;
+export const CONSENT_VERSION = 2;
 const STORAGE_KEY = 'ddm_consent';
 const CHANGE_EVENT = 'ddm:consent-change';
 const OPEN_EVENT = 'ddm:consent-open';
@@ -21,6 +21,11 @@ export type ConsentChoice = {
   analytics: boolean;
   /** Microsoft Clarity: masked session recordings and heatmaps. */
   recordings: boolean;
+  /**
+   * Meta Pixel, on the pages for doctors and clinics only (components/meta-pixel): measures and
+   * reaches professionals who visited DoctorDM's listing pages. Never on patient search pages.
+   */
+  advertising: boolean;
 };
 
 export type StoredConsent = ConsentChoice & { version: number; decidedAt: string };
@@ -28,6 +33,8 @@ export type StoredConsent = ConsentChoice & { version: number; decidedAt: string
 /** Cookies set by GA4 and Clarity; removed when consent is withdrawn. */
 const ANALYTICS_COOKIE = /^(_ga|_gid|_gat)/;
 const RECORDING_COOKIE = /^(_clck|_clsk|CLID|MUID|ANONCHK|SM|MR)$/;
+/** First-party cookies set by the Meta Pixel. */
+const ADVERTISING_COOKIE = /^(_fbp|_fbc)$/;
 
 export function parseConsent(raw: string | null): StoredConsent | null {
   if (!raw) return null;
@@ -41,6 +48,7 @@ export function parseConsent(raw: string | null): StoredConsent | null {
       decidedAt: v.decidedAt,
       analytics: v.analytics === true,
       recordings: v.recordings === true,
+      advertising: v.advertising === true,
     };
   } catch {
     return null;
@@ -94,9 +102,14 @@ export function saveConsent(choice: ConsentChoice) {
   }
   if (!choice.analytics) expireCookies(ANALYTICS_COOKIE);
   if (!choice.recordings) expireCookies(RECORDING_COOKIE);
+  if (!choice.advertising) expireCookies(ADVERTISING_COOKIE);
   window.dispatchEvent(new Event(CHANGE_EVENT));
   // Scripts that already ran cannot be unloaded: reload so a withdrawal takes effect at once.
-  if ((before?.analytics && !choice.analytics) || (before?.recordings && !choice.recordings)) {
+  if (
+    (before?.analytics && !choice.analytics) ||
+    (before?.recordings && !choice.recordings) ||
+    (before?.advertising && !choice.advertising)
+  ) {
     window.location.reload();
   }
 }
