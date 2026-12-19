@@ -15,6 +15,7 @@ import {
   MessageSquareWarning,
   ShieldCheck,
 } from 'lucide-react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { InstitutionCard } from '@/components/institution-card';
 import { SearchForm } from '@/components/search-form';
@@ -24,6 +25,7 @@ import { directoryTotals, listCities, listSpecialties, searchInstitutions } from
 import { OccasionBanner } from '@/components/occasion-theme';
 
 export const dynamic = 'force-dynamic';
+export const metadata: Metadata = { alternates: { canonical: '/' } };
 
 /** PRD 5.2, section 3: the specialties featured on the homepage. */
 const FEATURED_SPECIALTIES = [

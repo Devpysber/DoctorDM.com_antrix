@@ -19,6 +19,7 @@ export const metadata: Metadata = {
   title: 'For Doctors and Healthcare Professionals',
   description:
     'Get a free, verified DoctorDM profile in three steps: create an account, verify your registration, and manage your practice details. No app download, no paid rankings.',
+  alternates: { canonical: '/professionals/' },
 };
 
 const STEPS = [

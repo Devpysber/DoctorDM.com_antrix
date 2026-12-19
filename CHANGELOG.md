@@ -3,6 +3,14 @@
 All notable changes to DoctorDM 2.0 are recorded here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow milestones until the first release.
 
+## [Unreleased] — SEO launch fixes
+
+### Fixed
+
+- Canonical links on the home page and every fixed public page (directories, For Doctors, For Institutions, Locations, Specialties, policies), so search and filter variants such as `?q=` and `?page=` fold into one page in Google and Bing.
+- `pages.xml` now lists the For Doctors (`/professionals/`) and For Institutions pages, the main registration landing pages.
+- The sitemap index no longer points at an empty `professionals-1.xml` while no professional profile is public.
+
 ## [Unreleased] — Occasion theme
 
 ### Added

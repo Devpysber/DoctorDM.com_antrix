@@ -5,7 +5,10 @@ import { PageHeader } from '@/components/page-header';
 import { listCities } from '@/lib/directory';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Locations' };
+export const metadata: Metadata = {
+  title: 'Locations',
+  alternates: { canonical: '/locations/' },
+};
 
 export default async function LocationsPage() {
   const cities = await listCities();

@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
 import { InfoPage } from '@/components/info-page';
 
-export const metadata: Metadata = { title: 'Institution Registration' };
+export const metadata: Metadata = {
+  title: 'Institution Registration',
+  alternates: { canonical: '/institution-registration/' },
+};
 
 export default function InstitutionRegistrationPage() {
   return (

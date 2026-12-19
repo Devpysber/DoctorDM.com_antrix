@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
 import { InfoPage } from '@/components/info-page';
 
-export const metadata: Metadata = { title: 'Professional Policy' };
+export const metadata: Metadata = {
+  title: 'Professional Policy',
+  alternates: { canonical: '/professional-policy/' },
+};
 
 export default function ProfessionalPolicyPage() {
   return (

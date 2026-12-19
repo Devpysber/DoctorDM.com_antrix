@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
 import { InfoPage } from '@/components/info-page';
 
-export const metadata: Metadata = { title: 'Verification Policy' };
+export const metadata: Metadata = {
+  title: 'Verification Policy',
+  alternates: { canonical: '/verification-policy/' },
+};
 
 export default function VerificationPolicyPage() {
   return (
