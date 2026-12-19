@@ -20,6 +20,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ### Changed
 
 - Wording made true for today's data: home hero ("Find doctors, clinics and hospitals, with the facts made clear"), "check what is verified" step, and the For doctors FAQ (DoctorDM is not a telemedicine or prescription service; not every listing is verified).
+- Terms, Privacy Notice and Contact now name the Grievance Officer (Radha Shah) with a postal address (Mumbai; full street address still to come), set in `apps/web/lib/legal.ts`.
 - Doctors who find no profile on Claim Your Profile get a clear "Create my free profile" button.
 - WhatsApp button on the doctor and clinic pages asks about getting listed, and the WhatsApp message says the sender is a doctor or clinic.
 

@@ -1,7 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { InfoPage } from '@/components/info-page';
-import { CONTACT_EMAIL, LEGAL_LAST_UPDATED, OPERATOR_NAME } from '@/lib/legal';
+import {
+  CONTACT_EMAIL,
+  GRIEVANCE_ADDRESS,
+  GRIEVANCE_OFFICER,
+  LEGAL_LAST_UPDATED,
+  OPERATOR_NAME,
+} from '@/lib/legal';
 
 export const metadata: Metadata = {
   title: 'Privacy Notice',
@@ -189,9 +195,11 @@ export default function PrivacyPage() {
 
       <h2 id="grievances">8. Grievance Officer and contact</h2>
       <p>
-        For any privacy question, request or complaint, contact our Grievance Officer at {mail}. We
-        acknowledge complaints within 24 hours and aim to resolve them within 15 days. If you are
-        not satisfied with our answer, you may complain to the Data Protection Board of India.
+        For any privacy question, request or complaint, contact our Grievance Officer,{' '}
+        {GRIEVANCE_OFFICER}, at {mail}
+        or by post at {GRIEVANCE_ADDRESS}. We acknowledge complaints within 24 hours and aim to
+        resolve them within 15 days. If you are not satisfied with our answer, you may complain to
+        the Data Protection Board of India.
       </p>
 
       <h2 id="changes">9. Changes to this notice</h2>
