@@ -3,6 +3,12 @@
 All notable changes to DoctorDM 2.0 are recorded here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow milestones until the first release.
 
+## [Unreleased] — Dependency security patches
+
+### Security
+
+- Patched the 37 dependency vulnerabilities reported by Hostinger's scanner (2026-12-19): `next` 16.5.3, `nodemailer` 10.6.8, and pnpm overrides for transitive packages: `mysql2` 3.27.0 (via prisma, unused at runtime), `effect` 3.22.x (via @prisma/config), `unzipper` 0.12.5 and `uuid` 11.1.1 (via exceljs), `glob` 14 and `minimatch` 11 (via exceljs/archiver and dev tooling). `pnpm audit` reports no known vulnerabilities.
+
 ## [Unreleased] — SEO and launch fixes
 
 ### Fixed

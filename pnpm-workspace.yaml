@@ -19,3 +19,17 @@ onlyBuiltDependencies:
 ignoredBuiltDependencies:
   - '@scarf/scarf'
   - '@parcel/watcher'
+
+# Security overrides for transitive dependencies flagged by Hostinger's vulnerability
+# scanner (2026-12-19). Remove each once the parent package ships the fixed version.
+#   mysql2  - pulled in by prisma (MySQL adapter, unused here: we run PostgreSQL/PGlite)
+#   effect  - pulled in by @prisma/config
+#   unzipper, uuid - pulled in by exceljs (listings import); uuid 11 is the last CommonJS-compatible major
+#   glob, minimatch - pulled in by exceljs/archiver (glob 7) and dev tooling (jest, @nestjs/cli)
+overrides:
+  mysql2: ^3.26.5
+  effect: ^3.22.1
+  unzipper: ^0.12.5
+  uuid: ^11.1.1
+  glob: ^14.0.6
+  minimatch@>=9 <11: ^11.0.8
