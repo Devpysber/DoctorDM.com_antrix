@@ -18,6 +18,7 @@ import { Throttle } from '@nestjs/throttler';
 import {
   CLAIM_DOCUMENT_MAX_BYTES,
   claimDecisionSchema,
+  newInstitutionListingSchema,
   newListingApplicationSchema,
   oneTimeCodeSchema,
   startInstitutionClaimSchema,
@@ -33,6 +34,7 @@ import { ClaimsService } from './claims.service';
 class StartClaimDto extends createZodDto(startProfessionalClaimSchema) {}
 class StartInstitutionClaimDto extends createZodDto(startInstitutionClaimSchema) {}
 class NewListingDto extends createZodDto(newListingApplicationSchema) {}
+class NewInstitutionListingDto extends createZodDto(newInstitutionListingSchema) {}
 class CodeDto extends createZodDto(oneTimeCodeSchema) {}
 class DecisionDto extends createZodDto(claimDecisionSchema) {}
 class DocumentTypeDto extends createZodDto(
@@ -97,6 +99,16 @@ export class ClaimsController {
   @Throttle({ default: { limit: 3, ttl: 60_000 } })
   startNewListing(@CurrentAuth() a: AuthContext, @Body() body: NewListingDto) {
     return this.claims.startNewListing(a, body);
+  }
+
+  /** Clinic or hospital not yet listed: register it. Same verification steps as a claim. */
+  @Post('new-institution-listing')
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  startNewInstitutionListing(
+    @CurrentAuth() a: AuthContext,
+    @Body() body: NewInstitutionListingDto,
+  ) {
+    return this.claims.startNewInstitutionListing(a, body);
   }
 
   @Get(REF)

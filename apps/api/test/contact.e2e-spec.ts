@@ -42,6 +42,8 @@ describe('Listing phone numbers need a login (e2e)', () => {
     const res = await http()
       .post('/api/v1/auth/register')
       .send({
+        termsAccepted: true,
+        privacyConsent: true,
         fullName: 'Patient',
         email: 'contact.viewer@example.test',
         password: 'long-enough-pw',

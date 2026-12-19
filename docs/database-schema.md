@@ -100,11 +100,27 @@ These are hand-written in the first migration and covered by `packages/database/
 | User email stored lowercase                                             | CHECK                                                                                    |
 | Location point generated from latitude/longitude                        | generated `geography(Point,4326)` column + GIST index                                    |
 | Search vectors generated from names                                     | generated `tsvector` columns + GIN; trigram GIN on names                                 |
-| A new-listing application always targets a professional                 | `claims_creates_listing_professional_chk`                                                |
+| A new-listing application targets the record it created                 | `claims_creates_listing_subject_chk`, `claims_identifier_scheme_institution_chk`         |
 | Online consultation link is https and needs at least one mode           | `professionals_online_consult_url_chk`                                                   |
 | Subscriptions, upgrade requests and enquiries target exactly one record | `num_nonnulls(professional_id, institution_id) = 1` CHECKs                               |
 | One ACTIVE subscription and one PENDING upgrade request per account     | partial unique indexes                                                                   |
 | Enquiry message 10 to 1000 characters; reviewed iff decided             | `enquiries_message_length_chk`, `enquiries_decision_chk`                                 |
+
+### Clinic and hospital registration (migration `20261219140000`)
+
+- `claims.creates_listing` now also applies to `INSTITUTION` claims. A representative of a clinic, hospital or
+  centre that is not listed registers it: the API creates the `institutions` row with `visibility = HIDDEN`, a
+  main `institution_branches` row (public phone optional, shown only to signed-in visitors), its `addresses`
+  row and a `record_sources` row (`OWNER_SUBMISSION`, claim reference). Approval sets `visibility = PUBLIC`;
+  suspension hides it again. Required documents: authorisation letter, establishment registration and photo ID.
+- `claims.submitted_identifier_scheme` (`InstitutionIdentifierScheme`, institution claims only): the legal
+  registration given (`CLINICAL_ESTABLISHMENT_REGISTRATION` for the Clinical Establishments Act 2010 or a state
+  act/licence, or `HFR_ID`). The number is in `submitted_registration_number`, the issuing authority in
+  `submitted_registration_details`. The `institution_identifiers` row is created only on approval.
+- `cities.is_user_submitted` (boolean, default false): a town typed by an applicant that was not in the
+  reference list. Public city lists leave it out until a listing there is live.
+- Sign-up writes three `consent_records` rows (`terms_of_use`, `account_privacy_notice`, `age_18_or_over`) with
+  the notice version (`LEGAL_NOTICE_VERSION` in `packages/validation`) and IP, as DPDP Act 2023 evidence.
 
 ### New-listing applications and online consultation (migrations `20261208200000`, `20261208201000`)
 

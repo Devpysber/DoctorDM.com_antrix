@@ -195,14 +195,26 @@ export default async function ClaimProfilePage({
                     </li>
                   );
                 })}
+                {clinics.total > 0 && (
+                  <li className="text-sm text-muted-foreground">
+                    Not in this list?{' '}
+                    <Link
+                      href="/institution-registration/#register"
+                      className="font-semibold text-primary hover:underline"
+                    >
+                      Register your clinic or hospital
+                    </Link>
+                    .
+                  </li>
+                )}
                 {clinics.total === 0 && (
                   <li className="text-sm text-muted-foreground">
                     No listing matches. Check the spelling, or{' '}
                     <Link
-                      href="/contact/?topic=missing-profile"
+                      href="/institution-registration/#register"
                       className="font-semibold text-primary hover:underline"
                     >
-                      tell us it is missing
+                      register your clinic or hospital
                     </Link>
                     .
                   </li>

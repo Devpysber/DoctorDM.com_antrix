@@ -3,6 +3,21 @@
 All notable changes to DoctorDM 2.0 are recorded here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow milestones until the first release.
 
+## [Unreleased] — Clinic and hospital registration
+
+### Added
+
+- **Institution Registration** (`/institution-registration/`) is live instead of "upcoming release". A representative first searches for the establishment (listed ones go to the existing claim flow), then registers a new clinic, hospital or centre with its address, legal registration (Clinical Establishments Act 2010 / state act or licence, or ABDM HFR ID), issuing authority and their own details. It reuses the claim flow: official email code, private document upload (authorisation letter, registration certificate, photo ID), staff review, and the clinic dashboard after approval.
+- Duplicate checks: same registration number already listed (send to claim) or under review; same name in the same city (shows the listings with claim links, then lets the applicant confirm theirs is different).
+- `POST /api/v1/claims/new-institution-listing`.
+- Structured error `details` are now passed through from services (used for similar-listing matches).
+
+### Changed
+
+- **Sign-up** now requires accepting the Terms of Use (with an 18+ confirmation) and consenting to a short DPDP Act privacy notice, recorded in `consent_records` with the notice version. `POST /auth/register` needs `termsAccepted` and `privacyConsent`.
+- Approval of a new clinic or hospital publishes it and records its registration as an `institution_identifiers` row; suspension hides it again. IndexNow is pinged for institution pages too.
+- The claim page's "no listing matches" for clinics now links to registration instead of the contact page.
+
 ## [Unreleased] — Occasion theme
 
 ### Added

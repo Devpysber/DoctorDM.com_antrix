@@ -20,6 +20,7 @@ import {
   INSTITUTION_CLAIM_SCOPES,
   PROFESSIONAL_CLAIM_SCOPES,
   type StartInstitutionClaimInput,
+  type NewInstitutionListingInput,
   type NewListingApplicationInput,
   type StartProfessionalClaimInput,
   normalizeRegistrationNumber,
@@ -61,6 +62,15 @@ const OWNER_SUBMISSION_SOURCE = {
   licenceNotes:
     'Details supplied by the professional in a new-listing application and checked by DoctorDM staff before publication.',
 } as const;
+/** At most this many clinic or hospital applications may be open per account at once. */
+const MAX_OPEN_INSTITUTION_APPLICATIONS = 3;
+/** Collapse a name for duplicate checks: lower case, letters and digits only. */
+const nameKey = (v: string) =>
+  v
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+
 /** Statuses in which a claim is still open (matches the partial unique indexes). */
 const OPEN_STATUSES: ClaimStatus[] = [
   'DRAFT',
@@ -386,6 +396,218 @@ export class ClaimsService {
     return this.getForClaimant(auth, claim.reference);
   }
 
+  /**
+   * A clinic, hospital or centre that is not listed yet applies for a listing (PRD 8.4). This
+   * creates a HIDDEN institution with its main branch and address, and a claim on it, in one
+   * transaction. Nothing is public until staff have checked the establishment's registration
+   * (Clinical Establishments Act or state licence) and approved the claim.
+   */
+  async startNewInstitutionListing(auth: AuthContext, input: NewInstitutionListingInput) {
+    if (!auth.emailVerified)
+      throw new ForbiddenException('Verify your account email before registering a listing.');
+    const db = this.prisma.db;
+    const state = await db.state.findUnique({ where: { id: input.stateId } });
+    if (!state) throw new BadRequestException('Choose a state.');
+    const normalizedNumber = normalizeRegistrationNumber(input.registrationNumber);
+
+    // 1. Same registration already on DoctorDM: claim that listing instead.
+    const identifier = await db.institutionIdentifier.findUnique({
+      where: {
+        scheme_valueNormalized: {
+          scheme: input.registrationScheme,
+          valueNormalized: normalizedNumber,
+        },
+      },
+      include: { institution: { select: { slug: true, visibility: true, deletedAt: true } } },
+    });
+    if (identifier && !identifier.institution.deletedAt) {
+      throw new ConflictException(
+        identifier.institution.visibility === 'PUBLIC'
+          ? `A listing with this registration number is already on DoctorDM. Claim it at /claim-profile/clinic/${identifier.institution.slug}/ instead.`
+          : 'An application for this registration number is already being reviewed.',
+      );
+    }
+    // 2. Same registration in an application that is still open.
+    const pending = await db.claim.findMany({
+      where: {
+        type: 'INSTITUTION',
+        createsListing: true,
+        status: { in: OPEN_STATUSES },
+        submittedIdentifierScheme: input.registrationScheme,
+      },
+      select: { claimantUserId: true, submittedRegistrationNumber: true },
+    });
+    const samePending = pending.filter(
+      (c) =>
+        c.submittedRegistrationNumber &&
+        normalizeRegistrationNumber(c.submittedRegistrationNumber) === normalizedNumber,
+    );
+    if (samePending.length) {
+      throw new ConflictException(
+        samePending.some((c) => c.claimantUserId === auth.userId)
+          ? 'You already have an application in progress for this registration. Continue it from your account.'
+          : 'An application for this registration number is already being reviewed.',
+      );
+    }
+    const openForUser = await db.claim.count({
+      where: {
+        claimantUserId: auth.userId,
+        type: 'INSTITUTION',
+        createsListing: true,
+        status: { in: OPEN_STATUSES },
+      },
+    });
+    if (openForUser >= MAX_OPEN_INSTITUTION_APPLICATIONS) {
+      throw new ConflictException(
+        `You can have at most ${MAX_OPEN_INSTITUTION_APPLICATIONS} listing applications in progress. Finish one from your account first.`,
+      );
+    }
+
+    // 3. A public listing with the same name in the same city: most likely already listed.
+    const city = await db.city.findFirst({
+      where: { stateId: state.id, name: { equals: input.city, mode: 'insensitive' } },
+    });
+    if (city && !input.confirmNotListed) {
+      const key = nameKey(input.name);
+      const candidates = await db.institution.findMany({
+        where: {
+          recordStatus: 'ACTIVE',
+          visibility: 'PUBLIC',
+          deletedAt: null,
+          branches: { some: { deletedAt: null, address: { cityId: city.id } } },
+          name: { contains: input.name.trim().split(/\s+/)[0]!, mode: 'insensitive' },
+        },
+        select: { name: true, slug: true, type: true, isClaimed: true },
+        take: 50,
+      });
+      const matches = candidates.filter((c) => nameKey(c.name) === key).slice(0, 5);
+      if (matches.length) {
+        throw new ConflictException({
+          message:
+            'A clinic or hospital with this name is already listed in this city. If it is yours, claim it instead of registering again.',
+          details: { matches },
+        });
+      }
+    }
+
+    const source = await db.dataSource.upsert({
+      where: { code: 'OWNER_SUBMISSION' },
+      update: {},
+      create: OWNER_SUBMISSION_SOURCE,
+    });
+    const country = await db.country.findUniqueOrThrow({ where: { id: state.countryId } });
+    const base = slugify(`${input.name} ${input.city}`);
+
+    const claim = await db.$transaction(async (tx) => {
+      let cityId = city?.id;
+      if (!cityId) {
+        // A town that is not in the reference list yet. City slugs are global, so add the state
+        // when the plain name is taken (e.g. aurangabad-bihar).
+        let citySlug = slugify(input.city);
+        if (await tx.city.findUnique({ where: { slug: citySlug }, select: { id: true } }))
+          citySlug = slugify(`${input.city} ${state.name}`);
+        const created = await tx.city.upsert({
+          where: { slug: citySlug },
+          update: {},
+          create: { stateId: state.id, name: input.city, slug: citySlug, isUserSubmitted: true },
+        });
+        if (created.stateId !== state.id)
+          throw new BadRequestException('Check the city and state you entered.');
+        cityId = created.id;
+      }
+      let slug = base;
+      while (await tx.institution.findUnique({ where: { slug }, select: { id: true } })) {
+        slug = `${base.slice(0, 72)}-${randomBytes(3).toString('hex')}`;
+      }
+      const address = await tx.address.create({
+        data: {
+          line1: input.addressLine,
+          cityId,
+          stateId: state.id,
+          countryId: country.id,
+          postalCode: input.postalCode,
+        },
+      });
+      const institution = await tx.institution.create({
+        data: {
+          slug,
+          name: input.name,
+          type: input.type,
+          website: input.website,
+          visibility: 'HIDDEN',
+          branches: {
+            create: {
+              name: input.name,
+              slug: 'main',
+              isMain: true,
+              addressId: address.id,
+              phone: input.publicPhone,
+            },
+          },
+        },
+      });
+      const [row] = await tx.$queryRaw<
+        { seq: bigint }[]
+      >`SELECT nextval('claim_reference_seq') AS seq`;
+      const now = new Date();
+      const created = await tx.claim.create({
+        data: {
+          reference: formatClaimReference(now.getUTCFullYear(), Number(row!.seq)),
+          type: 'INSTITUTION',
+          institutionId: institution.id,
+          claimantUserId: auth.userId,
+          createsListing: true,
+          status: 'DRAFT',
+          submittedFullName: input.fullName,
+          designation: input.designation,
+          submittedEmail: input.officialEmail,
+          submittedMobile: input.mobile,
+          submittedCity: input.city,
+          submittedIdentifierScheme: input.registrationScheme,
+          submittedRegistrationNumber: input.registrationNumber,
+          submittedRegistrationDetails: input.registrationAuthority,
+          declarationAcceptedAt: now,
+          privacyNoticeAcceptedAt: now,
+        },
+      });
+      await tx.recordSource.create({
+        data: {
+          institutionId: institution.id,
+          dataSourceId: source.id,
+          sourceReference: created.reference,
+          collectedAt: now,
+        },
+      });
+      await this.transition(
+        tx,
+        created.id,
+        'SUBMITTED',
+        auth.userId,
+        'New clinic or hospital listing application',
+      );
+      await this.transition(
+        tx,
+        created.id,
+        'PENDING_CONTACT_VERIFICATION',
+        null,
+        'Contact code sent',
+      );
+      await this.audit.log(
+        {
+          actorId: auth.userId,
+          action: 'claim.new_institution_listing_created',
+          entityType: 'claim',
+          entityId: created.id,
+          after: { institutionId: institution.id, slug, type: input.type },
+        },
+        tx,
+      );
+      return created;
+    });
+    await this.sendContactCode(auth.userId, claim.id, claim.submittedEmail, claim.reference);
+    return this.getForClaimant(auth, claim.reference);
+  }
+
   async resendContactCode(auth: AuthContext, reference: string) {
     const claim = await this.ownClaim(auth, reference);
     if (claim.status !== 'PENDING_CONTACT_VERIFICATION')
@@ -552,6 +774,7 @@ export class ClaimsService {
       submittedFullName: claim.submittedFullName,
       designation: claim.designation,
       submittedRegistrationDetails: claim.submittedRegistrationDetails,
+      submittedIdentifierScheme: claim.submittedIdentifierScheme,
       submittedEmail: claim.submittedEmail,
       registrationAuthority: claim.registrationAuthority?.name ?? null,
       submittedRegistrationNumber: claim.submittedRegistrationNumber,
@@ -716,7 +939,8 @@ export class ClaimsService {
         });
         await tx.institution.update({
           where: { id: claim.institutionId },
-          data: { isClaimed: false },
+          // A listing that only exists because of this claim is taken down with it.
+          data: { isClaimed: false, ...(claim.createsListing && { visibility: 'HIDDEN' }) },
         });
       }
       await this.refreshLabels(tx, claim);
@@ -736,7 +960,9 @@ export class ClaimsService {
     const message: Record<string, string> = {
       APPROVED:
         claim.type === 'INSTITUTION'
-          ? `Your claim ${claim.reference} has been approved. You can now manage your listing from the clinic dashboard.`
+          ? claim.createsListing
+            ? `Your listing application ${claim.reference} has been approved. Your clinic or hospital is now live on DoctorDM and you can manage it from the clinic dashboard after logging in.`
+            : `Your claim ${claim.reference} has been approved. You can now manage your listing from the clinic dashboard.`
           : claim.createsListing
             ? `Your listing application ${claim.reference} has been approved. Your DoctorDM profile is now live and you can manage it from your dashboard.`
             : `Your claim ${claim.reference} has been approved. You can now manage your DoctorDM profile.`,
@@ -750,8 +976,10 @@ export class ClaimsService {
       text: message[to]!,
     });
     // The public profile's verification label changed: let search engines recrawl it.
-    if (to === 'APPROVED' || to === 'SUSPENDED')
+    if (to === 'APPROVED' || to === 'SUSPENDED') {
       this.seo.notifyProfessionalChanged(claim.professionalId);
+      this.seo.notifyInstitutionChanged(claim.institutionId);
+    }
     return this.getForReview(reference);
   }
 
@@ -897,9 +1125,39 @@ export class ClaimsService {
       },
       update: { role: 'OWNER', revokedAt: null, grantedByClaimId: claim.id },
     });
+    if (claim.submittedIdentifierScheme && claim.submittedRegistrationNumber) {
+      // The establishment's registration becomes a recorded identifier only once it is checked.
+      const valueNormalized = normalizeRegistrationNumber(claim.submittedRegistrationNumber);
+      const existing = await tx.institutionIdentifier.findUnique({
+        where: {
+          scheme_valueNormalized: { scheme: claim.submittedIdentifierScheme, valueNormalized },
+        },
+      });
+      if (existing && existing.institutionId !== claim.institutionId) {
+        throw new ConflictException(
+          'This registration number belongs to a different listing. Resolve the duplicate first.',
+        );
+      }
+      if (!existing) {
+        await tx.institutionIdentifier.create({
+          data: {
+            institutionId: claim.institutionId,
+            scheme: claim.submittedIdentifierScheme,
+            value: claim.submittedRegistrationNumber,
+            valueNormalized,
+            issuedBy: claim.submittedRegistrationDetails,
+          },
+        });
+      }
+    }
     await tx.institution.update({
       where: { id: claim.institutionId },
-      data: { isClaimed: true, lastVerifiedAt: now },
+      data: {
+        isClaimed: true,
+        lastVerifiedAt: now,
+        // A new listing goes live only now, after its registration has been checked.
+        ...(claim.createsListing && { visibility: 'PUBLIC' as const }),
+      },
     });
   }
 

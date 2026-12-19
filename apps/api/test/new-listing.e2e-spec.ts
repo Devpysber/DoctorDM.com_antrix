@@ -38,7 +38,13 @@ describe('New listing applications (e2e)', () => {
   async function registerVerified(email: string) {
     const res = await http()
       .post('/api/v1/auth/register')
-      .send({ fullName: 'New Doctor', email, password: PASSWORD })
+      .send({
+        termsAccepted: true,
+        privacyConsent: true,
+        fullName: 'New Doctor',
+        email,
+        password: PASSWORD,
+      })
       .expect(201);
     const cookie = cookieOf(res);
     await http()
@@ -111,7 +117,13 @@ describe('New listing applications (e2e)', () => {
     await http().post('/api/v1/claims/new-listing').send(application()).expect(401);
     const res = await http()
       .post('/api/v1/auth/register')
-      .send({ fullName: 'Unverified', email: 'unverified.nl@example.test', password: PASSWORD })
+      .send({
+        termsAccepted: true,
+        privacyConsent: true,
+        fullName: 'Unverified',
+        email: 'unverified.nl@example.test',
+        password: PASSWORD,
+      })
       .expect(201);
     await http()
       .post('/api/v1/claims/new-listing')

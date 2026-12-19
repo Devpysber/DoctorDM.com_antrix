@@ -52,7 +52,17 @@ export class AllExceptionsFilter implements ExceptionFilter {
         typeof response === 'string'
           ? response
           : String((response as { message?: unknown }).message ?? exception.message);
-      return { statusCode: status, error: HttpStatus[status] ?? 'Error', message };
+      // A service may attach structured details, e.g. similar listings on a duplicate check.
+      const details =
+        typeof response === 'object' && response !== null && 'details' in response
+          ? (response as { details?: unknown }).details
+          : undefined;
+      return {
+        statusCode: status,
+        error: HttpStatus[status] ?? 'Error',
+        message,
+        ...(details !== undefined && { details }),
+      };
     }
     // Never leak internal error details to clients.
     return {

@@ -68,7 +68,13 @@ export function SignupForm({ next }: { next: string }) {
     try {
       await api('/auth/register', {
         method: 'POST',
-        json: { fullName: f.get('fullName'), email: f.get('email'), password: f.get('password') },
+        json: {
+          fullName: f.get('fullName'),
+          email: f.get('email'),
+          password: f.get('password'),
+          termsAccepted: f.get('termsAccepted') === 'on',
+          privacyConsent: f.get('privacyConsent') === 'on',
+        },
       });
       track('sign_up', { method: 'email' });
       router.push(`/verify-email/?next=${encodeURIComponent(next)}`);
@@ -110,6 +116,55 @@ export function SignupForm({ next }: { next: string }) {
           invalid={!!fields.password}
         />
       </Field>
+      <div className="space-y-3 rounded-md bg-muted p-4 text-sm">
+        <p className="text-xs text-muted-foreground">
+          <strong className="text-secondary">Privacy notice.</strong> DoctorDM (Psyber Technologies)
+          uses your name, email and password only to run your account, send you verification codes
+          and updates about your claims or listings, and keep the service secure. We do not sell
+          your data and we do not store medical records. You can ask to see, correct or delete your
+          data, or withdraw your consent, at any time through the grievance officer named in the{' '}
+          <Link href="/privacy/" className="font-medium text-primary hover:underline">
+            Privacy Policy
+          </Link>
+          , and you may complain to the Data Protection Board of India.
+        </p>
+        <label className="flex gap-3">
+          <input
+            type="checkbox"
+            name="termsAccepted"
+            required
+            className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--primary)]"
+          />
+          <span>
+            I am 18 or older and I agree to the{' '}
+            <Link href="/terms/" className="font-medium text-primary hover:underline">
+              Terms of Use
+            </Link>
+            .
+            {fields.termsAccepted && (
+              <span className="block text-xs text-red-600">{fields.termsAccepted}</span>
+            )}
+          </span>
+        </label>
+        <label className="flex gap-3">
+          <input
+            type="checkbox"
+            name="privacyConsent"
+            required
+            className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--primary)]"
+          />
+          <span>
+            I have read the privacy notice above and the{' '}
+            <Link href="/privacy/" className="font-medium text-primary hover:underline">
+              Privacy Policy
+            </Link>
+            , and I consent to DoctorDM processing my personal data for these purposes.
+            {fields.privacyConsent && (
+              <span className="block text-xs text-red-600">{fields.privacyConsent}</span>
+            )}
+          </span>
+        </label>
+      </div>
       <Button type="submit" className="w-full" size="lg" disabled={busy}>
         {busy ? 'Creating account…' : 'Create account'}
       </Button>
