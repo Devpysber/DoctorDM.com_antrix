@@ -72,7 +72,7 @@ In words:
 | Claims and verification | `claims`, `claim_documents`, `verification_sources`, `verification_records`, `verification_events`, `profile_change_requests`, `information_reports`                                                                                  |
 | Provenance and quality  | `data_sources`, `record_sources`, `duplicate_candidates`, `record_merges`, `slug_redirects`, `import_batches`, `import_rows`                                                                                                          |
 | Plans and enquiries     | `plans`, `subscriptions`, `upgrade_requests`, `enquiries`, `leads`, `phone_otps`, `patient_contacts`                                                                                                                                  |
-| Sales and traffic       | `sales_prospects`, `sales_activities`, `sales_territories`, `sales_sequence_enrollments`, `site_traffic_daily`, `listing_stats_daily`                                                                                                 |
+| Sales and traffic       | `sales_prospects`, `sales_activities`, `sales_territories`, `sales_sequence_enrollments`, `email_opt_outs`, `site_traffic_daily`, `listing_stats_daily`                                                                               |
 | Governance              | `audit_logs`, `consent_records`, `privacy_requests`, `support_tickets`, `notifications`, `system_settings`                                                                                                                            |
 
 Deferred to later milestones: payments and invoices (Razorpay, PRD part 15), content/articles, reviews. Plans never affect search ordering.
@@ -225,10 +225,18 @@ uploaded file only until the import finishes or is cancelled. `import_rows` gain
 `UPDATED_EXISTING` is new. `AffiliationStatus` gains `FROM_SOURCE`: a doctor-to-practice link taken from an
 imported row that neither side has confirmed (shown publicly as "not yet confirmed").
 
+### Email opt-outs (migration `20261220090000_email_opt_outs`)
+
+- `email_opt_outs (email_normalized unique, source, created_at, updated_at)`: addresses that asked not to get
+  DoctorDM marketing or outreach email, from the public `/unsubscribe/` page (`POST /api/v1/email-opt-outs`,
+  same answer for every address) or staff. Stored lower-case and trimmed (CHECK). Automated sales emails skip
+  them and stop their sequences; sales managers download the list on `/admin/sales/settings/` to clean manual
+  outreach lists. Account email (sign-in codes, claim updates) is not affected.
+
 ## System settings
 
 `system_settings` holds JSON values by key. `seo.integrations` holds the search integrations staff set on
-`/admin/seo/` (verification codes, GA4 and Clarity IDs, IndexNow and AI-crawler switches; all public values).
+`/admin/seo/` (verification codes, GA4, Clarity and Meta Pixel IDs, IndexNow and AI-crawler switches; all public values).
 `seo.indexnow` holds the IndexNow key and the last submission's time and result. See `docs/seo.md`.
 `sales.settings` holds the DoctorDM WhatsApp number and the automation switches (managers edit them on
 `/admin/sales/settings/`); `sales.secret` the key that signs unsubscribe links; `sales.automations.lease` and

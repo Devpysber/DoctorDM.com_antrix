@@ -1,7 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { InfoPage } from '@/components/info-page';
-import { CONTACT_EMAIL, LEGAL_LAST_UPDATED, OPERATOR_NAME } from '@/lib/legal';
+import {
+  CONTACT_EMAIL,
+  GRIEVANCE_ADDRESS,
+  GRIEVANCE_OFFICER,
+  LEGAL_LAST_UPDATED,
+  OPERATOR_NAME,
+} from '@/lib/legal';
 
 export const metadata: Metadata = {
   title: 'Privacy Notice',
@@ -97,7 +103,9 @@ export default function PrivacyPage() {
           <strong>Service providers who process data for us</strong>: our hosting provider
           (Hostinger), our email provider for sending account and notification email, and, only with
           your consent, Google Analytics and Microsoft Clarity. They may only use the data to
-          provide their service to us.
+          provide their service to us. If you allow advertising cookies, Meta (Facebook, Instagram)
+          receives the fact that you visited our pages for doctors and clinics, as described under
+          Cookies.
         </li>
         <li>
           <strong>Authorities</strong>, when Indian law requires it.
@@ -122,6 +130,14 @@ export default function PrivacyPage() {
         <li>
           <strong>Session recordings (Microsoft Clarity)</strong>: only if you allow it. Form inputs
           are masked.
+        </li>
+        <li>
+          <strong>Advertising (Meta Pixel)</strong>: only if you allow it, and only on our pages for
+          doctors and clinics (For doctors, For clinics, claiming or adding a listing, and sign-up).
+          It tells Meta that you visited those pages or started a claim, so we can measure our ads
+          and show them to healthcare professionals. It never runs on patient search, listing or
+          profile pages, and we never send Meta your name, contact details, documents or what you
+          searched for.
         </li>
       </ul>
       <p>
@@ -179,9 +195,11 @@ export default function PrivacyPage() {
 
       <h2 id="grievances">8. Grievance Officer and contact</h2>
       <p>
-        For any privacy question, request or complaint, contact our Grievance Officer at {mail}. We
-        acknowledge complaints within 24 hours and aim to resolve them within 15 days. If you are
-        not satisfied with our answer, you may complain to the Data Protection Board of India.
+        For any privacy question, request or complaint, contact our Grievance Officer,{' '}
+        {GRIEVANCE_OFFICER}, at {mail}
+        or by post at {GRIEVANCE_ADDRESS}. We acknowledge complaints within 24 hours and aim to
+        resolve them within 15 days. If you are not satisfied with our answer, you may complain to
+        the Data Protection Board of India.
       </p>
 
       <h2 id="changes">9. Changes to this notice</h2>

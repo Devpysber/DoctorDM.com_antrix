@@ -3,6 +3,7 @@ import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { CookieConsent } from '@/components/cookie-consent';
 import { Analytics } from '@/components/analytics';
+import { MetaPixel } from '@/components/meta-pixel';
 import { JsonLd } from '@/components/json-ld';
 import { OccasionChrome, OccasionProvider } from '@/components/occasion-theme';
 import { SampleDataNotice } from '@/components/sample-tag';
@@ -80,9 +81,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         </OccasionProvider>
         <JsonLd data={[organizationJsonLd(), websiteJsonLd()]} />
         <Analytics ga4Id={seo.ga4MeasurementId} clarityId={seo.clarityProjectId} />
+        <MetaPixel pixelId={seo.metaPixelId} />
         <WhatsAppButton enabled={whatsapp} />
         <PageBeacon />
-        <CookieConsent />
+        <CookieConsent advertising={Boolean(seo.metaPixelId)} />
       </body>
     </html>
   );

@@ -1636,6 +1636,21 @@ enum CallOutcome {
   NOT_INTERESTED
 }
 
+/// An email address that asked DoctorDM not to send it marketing or outreach email (claim
+/// invitations, campaigns). Added from the public /unsubscribe/ page or by staff. Account email
+/// (sign-in codes, claim updates) is not affected. Checked before every automated sales email and
+/// exported for manual outreach lists.
+model EmailOptOut {
+  id              String   @id @default(uuid()) @db.Uuid
+  emailNormalized String   @unique @map("email_normalized")
+  /// Where the opt-out came from: "unsubscribe_page" or "staff".
+  source          String   @default("unsubscribe_page")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("email_opt_outs")
+}
+
 /// A listing (institution or professional) as a sales prospect for DoctorDM's own team: claim
 /// invitations and Pro upgrades. Never affects search ordering or labels (CLAUDE.md rule 4).
 model SalesProspect {

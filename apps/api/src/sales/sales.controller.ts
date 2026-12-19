@@ -26,6 +26,7 @@ import {
   salesTerritorySchema,
   trackSchema,
   whatsappLeadSchema,
+  emailOptOutSchema,
 } from '@doctordm/validation';
 import type { Request } from 'express';
 import { createZodDto } from 'nestjs-zod';
@@ -52,6 +53,7 @@ class MemberDto extends createZodDto(salesMemberSchema) {}
 class TerritoryDto extends createZodDto(salesTerritorySchema) {}
 class SettingsDto extends createZodDto(salesSettingsSchema) {}
 class UnsubscribeDto extends createZodDto(z.object({ token: z.string().min(10).max(200) })) {}
+class EmailOptOutDto extends createZodDto(emailOptOutSchema) {}
 class DaysQuery extends createZodDto(
   z.object({
     days: z.coerce
@@ -118,6 +120,33 @@ export class SalesPublicController {
           data: { prospectId: id, type: 'SYSTEM', note: 'Unsubscribed from DoctorDM emails' },
         });
       });
+    return { unsubscribed: true };
+  }
+
+  /**
+   * "Stop emailing me" for anyone, without a link token: outreach emails sent outside DoctorDM's
+   * own automations link to /unsubscribe/. Always answers the same way, so it reveals nothing
+   * about which addresses DoctorDM has.
+   */
+  @Post('email-opt-outs')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  async optOut(@Body() body: EmailOptOutDto, @Req() req: AuthedRequest) {
+    assertSameOrigin(req);
+    if (body.website) return { unsubscribed: true };
+    const email = body.email;
+    await this.prisma.db.$transaction(async (tx) => {
+      await tx.emailOptOut.upsert({
+        where: { emailNormalized: email },
+        update: {},
+        create: { emailNormalized: email, source: 'unsubscribe_page' },
+      });
+      // Stop any automated sequence already going to this address.
+      await tx.salesSequenceEnrollment.updateMany({
+        where: { toEmail: { equals: email, mode: 'insensitive' }, status: 'ACTIVE' },
+        data: { status: 'STOPPED', stopReason: 'unsubscribed' },
+      });
+    });
     return { unsubscribed: true };
   }
 
@@ -207,6 +236,7 @@ export class SalesManageController {
     private readonly dashboard: DashboardService,
     private readonly settings: SalesSettingsService,
     private readonly automations: AutomationsService,
+    private readonly prisma: PrismaService,
   ) {}
 
   @Get('dashboard')
@@ -250,6 +280,16 @@ export class SalesManageController {
   @Get('settings')
   getSettings() {
     return this.settings.status();
+  }
+
+  /** Addresses that asked not to be emailed: remove them from any outreach list before sending. */
+  @Get('opt-outs')
+  async optOuts() {
+    const items = await this.prisma.db.emailOptOut.findMany({
+      orderBy: { createdAt: 'desc' },
+      select: { emailNormalized: true, source: true, createdAt: true },
+    });
+    return { items };
   }
 
   @Put('settings')

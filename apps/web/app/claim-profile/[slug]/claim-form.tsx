@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useState } from 'react';
 import { Field, FormError, Select, TextInput } from '@/components/form';
 import { api, ApiError, fieldErrors, getMe, type Me } from '@/lib/client-api';
-import { track } from '@/lib/analytics';
+import { track, trackAd } from '@/lib/analytics';
 
 type Props = {
   professionalId: string;
@@ -85,6 +85,7 @@ export function ClaimForm({ professionalId, slug, defaultCity, authorities }: Pr
         },
       });
       track('claim_started', { claim_type: 'professional' });
+      trackAd('Lead');
       router.push(`/account/claims/${claim.reference}/`);
     } catch (err) {
       const fe = fieldErrors(err);

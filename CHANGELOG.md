@@ -3,6 +3,27 @@
 All notable changes to DoctorDM 2.0 are recorded here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow milestones until the first release.
 
+## [Unreleased] — Ready for paid ads
+
+### Fixed
+
+- **Intermittent HTTP 500 ("This page couldn't load") on the first visit.** The host starts the app on the first request after it was idle, and Next.js listened before the database was open, so that request failed and a reload worked. `scripts/staging/server.mjs` now holds page and API requests until the database (and API) are ready, and shows a self-refreshing "starting up" page only if that takes over 45 s (`DDM_READY_TIMEOUT_MS`). During a redeploy handover requests are held while the database socket is missing (checked every 0.5 s instead of 2 s), and public-page reads retry dropped database connections briefly (`apps/web/lib/db.ts`).
+- Claim document upload: after each upload the document type now moves on to the next missing document. Before, it reset to the first one, so a second upload was saved as another registration certificate and "Submit for review" stayed disabled.
+- `/dashboard` (named in approval emails) redirected to the account page instead of a 404. `/claim` goes to Claim Your Profile.
+
+### Added
+
+- **Meta Pixel** for ads to doctors and clinics, set on `/admin/seo/` (off until an ID is entered). It needs the visitor's new "Advertising" cookie consent (consent version 2, so everyone is asked again) and runs only on professional pages; Meta's automatic page-view and button tracking is off. Privacy notice updated.
+- **For clinics** page (`/institutions/`, `/for-clinics`) rewritten as a landing page: search your listing, how claiming works, what you can manage, register if not listed.
+- **`/unsubscribe/`**: anyone can stop DoctorDM marketing/outreach email to an address (`email_opt_outs`). Automated sequences skip those addresses; managers download the list on `/admin/sales/settings/`. `/email-preferences/` without a token shows the same form.
+
+### Changed
+
+- Wording made true for today's data: home hero ("Find doctors, clinics and hospitals, with the facts made clear"), "check what is verified" step, and the For doctors FAQ (DoctorDM is not a telemedicine or prescription service; not every listing is verified).
+- Terms, Privacy Notice and Contact now name the Grievance Officer (Radha Shah) with a postal address (Mumbai; full street address still to come), set in `apps/web/lib/legal.ts`.
+- Doctors who find no profile on Claim Your Profile get a clear "Create my free profile" button.
+- WhatsApp button on the doctor and clinic pages asks about getting listed, and the WhatsApp message says the sender is a doctor or clinic.
+
 ## [Unreleased] — Clinic and hospital registration
 
 ### Added

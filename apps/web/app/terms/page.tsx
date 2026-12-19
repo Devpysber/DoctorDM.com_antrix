@@ -1,7 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { InfoPage } from '@/components/info-page';
-import { CONTACT_EMAIL, LEGAL_LAST_UPDATED, OPERATOR_NAME } from '@/lib/legal';
+import {
+  CONTACT_EMAIL,
+  GRIEVANCE_ADDRESS,
+  GRIEVANCE_OFFICER,
+  LEGAL_LAST_UPDATED,
+  OPERATOR_NAME,
+} from '@/lib/legal';
 
 export const metadata: Metadata = {
   title: 'Terms of Use',
@@ -166,10 +172,11 @@ export default function TermsPage() {
       <h2 id="intermediary">10. Reporting content and grievances</h2>
       <p>
         If you find content on DoctorDM that is false, unlawful or infringes your rights, or you
-        have a complaint about the site, write to our Grievance Officer at {mail} with the page link
-        and the reason. We acknowledge complaints within 24 hours and aim to resolve them within 15
-        days, as the Information Technology (Intermediary Guidelines and Digital Media Ethics Code)
-        Rules, 2021 require.
+        have a complaint about the site, write to our Grievance Officer, {GRIEVANCE_OFFICER}, at{' '}
+        {mail}
+        (post: {GRIEVANCE_ADDRESS}) with the page link and the reason. We acknowledge complaints
+        within 24 hours and aim to resolve them within 15 days, as the Information Technology
+        (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021 require.
       </p>
 
       <h2 id="changes">11. Changes and governing law</h2>

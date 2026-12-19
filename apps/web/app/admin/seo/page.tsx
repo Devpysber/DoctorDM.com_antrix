@@ -263,6 +263,18 @@ export default function SeoSettingsPage() {
                 placeholder="abc123xyz0"
               />
             </Field>
+            <Field
+              label="Meta Pixel ID (ads to doctors and clinics)"
+              hint="Meta Events Manager → Data sources → your pixel. Digits only. Runs only on the For doctors, For clinics, claim and sign-up pages, and only for visitors who allow Advertising cookies. Leave empty to switch it off."
+              error={fieldErrors.metaPixelId}
+            >
+              <TextInput
+                value={form.metaPixelId}
+                onChange={(e) => set('metaPixelId', e.target.value)}
+                inputMode="numeric"
+                placeholder="123456789012345"
+              />
+            </Field>
           </div>
           <div className="mt-5 flex items-center gap-4">
             <Button type="submit" disabled={busy}>

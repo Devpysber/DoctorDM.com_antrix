@@ -21,6 +21,10 @@ describe('parseConsent', () => {
 
   it('only counts an explicit true as consent', () => {
     const v = JSON.stringify({ version: CONSENT_VERSION, decidedAt: now, analytics: 'yes' });
-    expect(parseConsent(v)).toMatchObject({ analytics: false, recordings: false });
+    expect(parseConsent(v)).toMatchObject({
+      analytics: false,
+      recordings: false,
+      advertising: false,
+    });
   });
 });

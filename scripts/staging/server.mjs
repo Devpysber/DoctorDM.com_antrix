@@ -62,12 +62,57 @@ if (awaitingUpload) {
       `${path.dirname(dataRoot)}: ${list(path.dirname(dataRoot))}`,
   );
 }
+// ── Readiness gate ─────────────────────────────────────────────────────────────────
+// The host starts this process on the first request after it was idle, and Next.js listens
+// before the database is open. Pages read the database directly, so a request that arrived in
+// that window used to fail with HTTP 500 ("This page couldn't load") and work on reload. Page
+// requests now wait for the database (and /api/* for the API) instead; only if that takes too
+// long do they get a short "starting up" page that retries by itself.
+const READY_TIMEOUT_MS = Number(process.env.DDM_READY_TIMEOUT_MS) || 45_000;
+function createGate() {
+  let open = false;
+  let release;
+  let pending = new Promise((r) => (release = r));
+  return {
+    get isOpen() {
+      return open;
+    },
+    open() {
+      if (open) return;
+      open = true;
+      release();
+    },
+    close() {
+      if (!open) return;
+      open = false;
+      pending = new Promise((r) => (release = r));
+    },
+    /** Resolves true once open, false after the timeout. */
+    wait(ms = READY_TIMEOUT_MS) {
+      if (open) return Promise.resolve(true);
+      return new Promise((resolve) => {
+        const timer = setTimeout(() => resolve(false), ms);
+        timer.unref();
+        pending.then(() => {
+          clearTimeout(timer);
+          resolve(true);
+        });
+      });
+    },
+  };
+}
+const dbGate = createGate();
+const apiGate = createGate();
+
 let socketDir;
 let openDatabase;
 if (dataRoot && !awaitingUpload) {
   const opened = persistent.preparePersistentDatabase({
     dataRoot,
     migrationsDir: path.join(appRoot, 'migrations'),
+    // While another copy of the app hands the database over (redeploys), hold requests.
+    onUnavailable: () => dbGate.close(),
+    onAvailable: () => dbGate.open(),
   });
   socketDir = opened.socketDir;
   openDatabase = opened.open;
@@ -239,6 +284,30 @@ function outboxHandler(req, res) {
     );
 }
 
+function apiUnavailable(res, message) {
+  if (res.headersSent) return;
+  res
+    .writeHead(503, { 'Content-Type': 'application/json', 'Retry-After': '5' })
+    .end(JSON.stringify({ statusCode: 503, error: 'Service Unavailable', message }));
+}
+
+/** Shown only if the database is still not ready after READY_TIMEOUT_MS. Retries itself. */
+function startingUp(res) {
+  if (res.headersSent) return;
+  res
+    .writeHead(503, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'Retry-After': '5',
+    })
+    .end(
+      '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+        '<meta http-equiv="refresh" content="5"><title>DoctorDM</title>' +
+        '<style>body{font:16px system-ui;display:grid;place-items:center;min-height:90vh;margin:0;color:#0f2b46;text-align:center}</style>' +
+        '<div><h1>DoctorDM is starting up</h1><p>This page will load in a few seconds.</p></div>',
+    );
+}
+
 // ── 3. Web: route /api/* and the outbox before Next.js sees the request ────────────────
 const createServer = http.createServer;
 http.createServer = function (...args) {
@@ -249,19 +318,20 @@ http.createServer = function (...args) {
       const url = req.url ?? '/';
       if (url.startsWith('/api/')) {
         if (apiHandler) return apiHandler(req, res);
-        res.writeHead(503, { 'Content-Type': 'application/json', 'Retry-After': '5' }).end(
-          JSON.stringify({
-            statusCode: 503,
-            error: 'Service Unavailable',
-            message: apiFailed
-              ? 'The API failed to start.'
-              : 'The API is starting. Try again in a few seconds.',
-          }),
-        );
+        if (apiFailed) return apiUnavailable(res, 'The API failed to start.');
+        apiGate.wait().then((ok) => {
+          if (ok && apiHandler) apiHandler(req, res);
+          else apiUnavailable(res, 'The API is starting. Try again in a few seconds.');
+        });
         return;
       }
       if (url.startsWith('/__staging/outbox')) return outboxHandler(req, res);
-      return next(req, res);
+      // Built files and health checks never touch the database.
+      if (dbGate.isOpen || url.startsWith('/_next/static/') || url === '/favicon.ico') {
+        return next(req, res);
+      }
+      dbGate.wait().then((ok) => (ok ? next(req, res) : startingUp(res)));
+      return;
     };
   }
   http.createServer = createServer;
@@ -271,9 +341,15 @@ http.createServer = function (...args) {
 // Next.js listens first (the host expects that within a few seconds); the database and API
 // follow. DATABASE_URL already points at the socket, and Prisma connects on first query.
 await import(pathToFileURL(path.join(appRoot, 'apps/web/server.js')).href);
+const startedAt = Date.now();
 await openDatabase();
+dbGate.open();
+console.log(`Accepting page requests (database opened in ${Date.now() - startedAt} ms)`);
 if (awaitingUpload) persistent.exitWhenInitialDataArrives(dataRoot);
-startApi().catch((err) => {
-  apiFailed = true;
-  console.error('API failed to start', err);
-});
+startApi()
+  .then(() => apiGate.open())
+  .catch((err) => {
+    apiFailed = true;
+    apiGate.open();
+    console.error('API failed to start', err);
+  });

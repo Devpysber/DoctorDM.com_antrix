@@ -218,7 +218,13 @@ export class AutomationsService implements OnApplicationBootstrap, OnApplication
           where: { id: e.id },
           data: { status: 'STOPPED', stopReason: reason },
         });
-      if (p.emailOptOutAt) {
+      if (
+        p.emailOptOutAt ||
+        (await db.emailOptOut.findUnique({
+          where: { emailNormalized: e.toEmail.trim().toLowerCase() },
+          select: { id: true },
+        }))
+      ) {
         await stop('unsubscribed');
         continue;
       }

@@ -154,3 +154,11 @@ export const changePasswordSchema = z.object({
   newPassword: passwordSchema,
 });
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+
+/** Public "stop emailing me" form (/unsubscribe/). Linked from DoctorDM's outreach emails. */
+export const emailOptOutSchema = z.object({
+  email: z.string().trim().pipe(emailSchema),
+  /** Honeypot: hidden from people, filled by bots. */
+  website: z.string().max(200).optional(),
+});
+export type EmailOptOutInput = z.infer<typeof emailOptOutSchema>;

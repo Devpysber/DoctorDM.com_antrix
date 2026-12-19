@@ -17,11 +17,15 @@ import {
  * "Accept", and each purpose can be chosen on its own (DPDP Act 2023: free, specific, informed
  * consent that is as easy to withdraw as to give).
  */
-export function CookieConsent() {
+export function CookieConsent({ advertising = false }: { advertising?: boolean }) {
   const consent = useConsent();
   const [open, setOpen] = useState(false);
   const [detailed, setDetailed] = useState(false);
-  const [choice, setChoice] = useState<ConsentChoice>({ analytics: false, recordings: false });
+  const [choice, setChoice] = useState<ConsentChoice>({
+    analytics: false,
+    recordings: false,
+    advertising: false,
+  });
   const titleId = useId();
 
   useEffect(
@@ -34,7 +38,12 @@ export function CookieConsent() {
   );
 
   useEffect(() => {
-    if (consent) setChoice({ analytics: consent.analytics, recordings: consent.recordings });
+    if (consent)
+      setChoice({
+        analytics: consent.analytics,
+        recordings: consent.recordings,
+        advertising: consent.advertising,
+      });
   }, [consent]);
 
   // Server render, or already decided and not reopened: show nothing.
@@ -63,9 +72,12 @@ export function CookieConsent() {
             <p className="mt-1 text-sm text-muted-foreground">
               We use essential cookies to keep you signed in and the site secure. With your
               permission we also use Google Analytics to count visits and Microsoft Clarity to see
-              how pages are used, so we can improve DoctorDM. We never use them for advertising, and
-              account, claim and staff pages are never measured. You can change your choice at any
-              time from &ldquo;Cookie settings&rdquo; at the bottom of every page.{' '}
+              how pages are used, so we can improve DoctorDM.
+              {advertising
+                ? ' On our pages for doctors and clinics only, the Meta Pixel helps us show DoctorDM ads to healthcare professionals. Patient search and profile pages never use it.'
+                : ' We never use them for advertising.'}{' '}
+              Account and staff pages are never measured. You can change your choice at any time
+              from &ldquo;Cookie settings&rdquo; at the bottom of every page.{' '}
               <Link href="/privacy/" className="text-primary underline-offset-2 hover:underline">
                 Privacy
               </Link>
@@ -92,17 +104,28 @@ export function CookieConsent() {
                   checked={choice.recordings}
                   onChange={(v) => setChoice((c) => ({ ...c, recordings: v }))}
                 />
+                {advertising && (
+                  <Option
+                    label="Advertising (Meta Pixel)"
+                    description="Only on pages for doctors and clinics: tells Meta (Facebook, Instagram) that you visited, so we can measure and show our ads to professionals."
+                    checked={choice.advertising}
+                    onChange={(v) => setChoice((c) => ({ ...c, advertising: v }))}
+                  />
+                )}
               </fieldset>
             )}
 
             <div className="mt-4 flex flex-wrap gap-2">
-              <Button size="sm" onClick={() => decide({ analytics: true, recordings: true })}>
+              <Button
+                size="sm"
+                onClick={() => decide({ analytics: true, recordings: true, advertising })}
+              >
                 Accept all
               </Button>
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => decide({ analytics: false, recordings: false })}
+                onClick={() => decide({ analytics: false, recordings: false, advertising: false })}
               >
                 Reject all
               </Button>

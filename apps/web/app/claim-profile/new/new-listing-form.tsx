@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { Field, FormError, Select, TextInput } from '@/components/form';
 import { api, ApiError, fieldErrors, getMe, type Me } from '@/lib/client-api';
+import { trackAd } from '@/lib/analytics';
 
 type Authority = { id: string; name: string; state: string | null };
 type Props = {
@@ -95,6 +96,7 @@ export function NewListingForm({ categories, specialties }: Props) {
           privacyNoticeAccepted: f.get('privacyNoticeAccepted') === 'on',
         },
       });
+      trackAd('Lead');
       router.push(`/account/claims/${claim.reference}/`);
     } catch (err) {
       const fe = fieldErrors(err);
