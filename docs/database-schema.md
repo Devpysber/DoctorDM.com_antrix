@@ -61,7 +61,7 @@ In words:
   the reviewer and an optional expiry. Public labels are derived from these rows. `verification_events` is the
   append-only history of claim and verification status changes.
 
-## Tables by domain (63)
+## Tables by domain (67)
 
 | Domain                  | Tables                                                                                                                                                                                                                                |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -73,6 +73,7 @@ In words:
 | Provenance and quality  | `data_sources`, `record_sources`, `duplicate_candidates`, `record_merges`, `slug_redirects`, `import_batches`, `import_rows`                                                                                                          |
 | Plans and enquiries     | `plans`, `subscriptions`, `upgrade_requests`, `enquiries`, `leads`, `phone_otps`, `patient_contacts`                                                                                                                                  |
 | Sales and traffic       | `sales_prospects`, `sales_activities`, `sales_territories`, `sales_sequence_enrollments`, `email_opt_outs`, `site_traffic_daily`, `listing_stats_daily`                                                                               |
+| Referrals               | `referral_codes`, `referral_clicks_daily`, `referrals`, `referral_rewards`                                                                                                                                                            |
 | Governance              | `audit_logs`, `consent_records`, `privacy_requests`, `support_tickets`, `notifications`, `system_settings`                                                                                                                            |
 
 Deferred to later milestones: payments and invoices (Razorpay, PRD part 15), content/articles, reviews. Plans never affect search ordering.
@@ -233,6 +234,26 @@ imported row that neither side has confirmed (shown publicly as "not yet confirm
   them and stop their sequences; sales managers download the list on `/admin/sales/settings/` to clean manual
   outreach lists. Account email (sign-in codes, claim updates) is not affected.
 
+### Refer-a-friend (migration `20261221090000_referrals`)
+
+See `docs/referrals.md` for the rules.
+
+- `referral_codes (user_id PK, code unique, leaderboard_opt_out)`: each member's 8-character invite code (CHECK:
+  no look-alike characters), made the first time they open `/account/invite/`.
+- `referral_clicks_daily (day, referrer_user_id, channel) PK, clicks, shares`: invite-link visits and share-button
+  taps per day (India time) and channel. Counts only; no visitor identifiers.
+- `referrals`: one row per invited account. `referred_user_id` unique (an account is referred once) and
+  `email_key` unique (the mailbox, with Gmail dots and `+tags` collapsed, counts once even after the account is
+  deleted). CHECK: referrer ≠ referred. `status` SIGNED_UP → QUALIFIED (verified email for members, approved
+  claim or listing for professionals and institutions) or HELD (an anti-abuse rule fired, `hold_reason`) or
+  REJECTED (staff). Partial unique index: a `phone_normalized` counts once among QUALIFIED referrals.
+  `signup_ip_hash` is an HMAC of the sign-up network (/24 or /64) with `system_settings.referrals.ip_salt`.
+- `referral_rewards`: `(user_id, rule_key)` unique so a milestone never pays twice (`pro:<count>` for Pro months,
+  `points:<referral id>` for points). PRO_MONTHS rewards wait as PENDING until staff grant them, which creates or
+  extends a `subscriptions` row (`subscription_id`); POINTS are granted at once and have no cash value.
+- New permission `referrals.manage` (Super Administrator, Operations Manager, Sales Manager), added by the
+  migration because the live database is not re-seeded.
+
 ## System settings
 
 `system_settings` holds JSON values by key. `seo.integrations` holds the search integrations staff set on
@@ -245,6 +266,9 @@ digest.
 `site.occasion-theme` holds the occasion theme settings from `/admin/occasions/`: the "what changes"
 switches, edited greeting and banner text, auto-fill on or off, extra or changed schedule rows, and the
 Apply now / Back to normal look override. See `docs/occasion-themes.md`.
+`referrals.settings` holds the refer-a-friend programme from `/admin/referrals/settings/` (on/off, Pro-month
+milestones, points, ranks, leaderboard, anti-abuse limits, prewritten messages); `referrals.ip_salt` the key
+for sign-up network hashes. See `docs/referrals.md`.
 
 ## Changing the schema
 

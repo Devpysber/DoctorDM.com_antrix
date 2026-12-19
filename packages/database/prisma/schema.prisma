@@ -256,6 +256,13 @@ model User {
   subscriptionsSet   Subscription[]
   enquiryReviews     Enquiry[]
   leadsMarked        Lead[]
+  referralCode       ReferralCode?             @relation("ReferralCodeOwner")
+  referralClicks     ReferralClickDaily[]      @relation("ReferralClickReferrer")
+  referralsMade      Referral[]                @relation("ReferralReferrer")
+  referredBy         Referral?                 @relation("ReferralReferred")
+  referralsDecided   Referral[]                @relation("ReferralDecidedBy")
+  referralRewards    ReferralReward[]          @relation("ReferralRewardUser")
+  rewardsDecided     ReferralReward[]          @relation("ReferralRewardDecidedBy")
 
   @@map("users")
 }
@@ -1396,23 +1403,24 @@ model Plan {
 /// One account (professional or institution, CHECK in SQL) on one plan. At most one ACTIVE
 /// subscription per account (partial unique indexes in SQL).
 model Subscription {
-  id             String             @id @default(uuid()) @db.Uuid
-  planId         String             @map("plan_id") @db.Uuid
-  professionalId String?            @map("professional_id") @db.Uuid
-  institutionId  String?            @map("institution_id") @db.Uuid
-  status         SubscriptionStatus @default(PENDING)
-  source         SubscriptionSource @default(MANUAL)
-  startsAt       DateTime           @default(now()) @map("starts_at") @db.Timestamptz(6)
-  endsAt         DateTime?          @map("ends_at") @db.Timestamptz(6)
-  activatedById  String?            @map("activated_by_id") @db.Uuid
-  notes          String?
-  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
-  plan           Plan               @relation(fields: [planId], references: [id], onDelete: Restrict)
-  professional   Professional?      @relation(fields: [professionalId], references: [id], onDelete: Cascade)
-  institution    Institution?       @relation(fields: [institutionId], references: [id], onDelete: Cascade)
-  activatedBy    User?              @relation(fields: [activatedById], references: [id], onDelete: SetNull)
-  upgradeRequest UpgradeRequest?
+  id              String             @id @default(uuid()) @db.Uuid
+  planId          String             @map("plan_id") @db.Uuid
+  professionalId  String?            @map("professional_id") @db.Uuid
+  institutionId   String?            @map("institution_id") @db.Uuid
+  status          SubscriptionStatus @default(PENDING)
+  source          SubscriptionSource @default(MANUAL)
+  startsAt        DateTime           @default(now()) @map("starts_at") @db.Timestamptz(6)
+  endsAt          DateTime?          @map("ends_at") @db.Timestamptz(6)
+  activatedById   String?            @map("activated_by_id") @db.Uuid
+  notes           String?
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  plan            Plan               @relation(fields: [planId], references: [id], onDelete: Restrict)
+  professional    Professional?      @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  institution     Institution?       @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  activatedBy     User?              @relation(fields: [activatedById], references: [id], onDelete: SetNull)
+  upgradeRequest  UpgradeRequest?
+  referralRewards ReferralReward[]
 
   @@index([professionalId])
   @@index([institutionId])
@@ -1746,4 +1754,127 @@ model SalesSequenceEnrollment {
   @@unique([prospectId, sequence])
   @@index([status, nextRunAt])
   @@map("sales_sequence_enrollments")
+}
+
+// ───────────────────────── Refer-a-friend (docs/referrals.md) ─────────────────────────
+
+enum ReferralStatus {
+  /// Signed up through an invite link; not verified yet. Earns nothing.
+  SIGNED_UP
+  /// Verified (email for patients, approved claim or listing for professionals and institutions).
+  QUALIFIED
+  /// An anti-abuse rule fired: staff decide before it counts.
+  HELD
+  /// Staff rejected it (self-referral, duplicate, fake). Never counts.
+  REJECTED
+}
+
+enum ReferralAudience {
+  PROFESSIONAL
+  INSTITUTION
+  PATIENT
+}
+
+enum ReferralRewardKind {
+  /// Free months of the Pro software plan (professional and institution referrers only).
+  PRO_MONTHS
+  /// Platform points for patients. No cash value; never tied to booking or buying care.
+  POINTS
+}
+
+enum ReferralRewardStatus {
+  PENDING
+  GRANTED
+  REVOKED
+}
+
+/// A user's personal invite code. Created the first time they open their invite page.
+model ReferralCode {
+  userId            String   @id @map("user_id") @db.Uuid
+  code              String   @unique
+  /// Hide this user from the referral leaderboard.
+  leaderboardOptOut Boolean  @default(false) @map("leaderboard_opt_out")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user              User     @relation("ReferralCodeOwner", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("referral_codes")
+}
+
+/// Invite-link visits and share-button taps per referrer, day (India time) and channel.
+/// Counts only: no visitor IPs or identifiers are kept.
+model ReferralClickDaily {
+  day            DateTime @db.Date
+  referrerUserId String   @map("referrer_user_id") @db.Uuid
+  channel        String
+  clicks         Int      @default(0)
+  shares         Int      @default(0)
+  referrer       User     @relation("ReferralClickReferrer", fields: [referrerUserId], references: [id], onDelete: Cascade)
+
+  @@id([day, referrerUserId, channel])
+  @@index([referrerUserId, day])
+  @@map("referral_clicks_daily")
+}
+
+/// One invited account. An account is referred at most once (unique referred user and
+/// mailbox); the referrer is never the referred user (CHECK in SQL).
+model Referral {
+  id              String            @id @default(uuid()) @db.Uuid
+  referrerUserId  String            @map("referrer_user_id") @db.Uuid
+  referredUserId  String?           @unique @map("referred_user_id") @db.Uuid
+  /// referralEmailKey() of the invited account's email: the same mailbox counts once, even
+  /// after the account is deleted and made again.
+  emailKey        String            @unique @map("email_key")
+  /// Phone from the approved claim, normalised. A phone counts once among QUALIFIED referrals.
+  phoneNormalized String?           @map("phone_normalized")
+  status          ReferralStatus    @default(SIGNED_UP)
+  audience        ReferralAudience?
+  /// Share channel of the invite link that was opened, when known.
+  channel         String?
+  /// SHA-256 of the sign-up IP with a server secret; for same-network checks only.
+  signupIpHash    String?           @map("signup_ip_hash")
+  holdReason      String?           @map("hold_reason")
+  decisionNote    String?           @map("decision_note")
+  decidedById     String?           @map("decided_by_id") @db.Uuid
+  decidedAt       DateTime?         @map("decided_at") @db.Timestamptz(6)
+  qualifiedAt     DateTime?         @map("qualified_at") @db.Timestamptz(6)
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  referrer        User              @relation("ReferralReferrer", fields: [referrerUserId], references: [id], onDelete: Cascade)
+  referred        User?             @relation("ReferralReferred", fields: [referredUserId], references: [id], onDelete: SetNull)
+  decidedBy       User?             @relation("ReferralDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  rewards         ReferralReward[]
+
+  @@index([referrerUserId, status])
+  @@index([status, createdAt])
+  @@map("referrals")
+}
+
+/// A reward earned through referrals. One row per rule per user (`rule_key` unique per user),
+/// so a milestone can never pay twice.
+model ReferralReward {
+  id             String               @id @default(uuid()) @db.Uuid
+  userId         String               @map("user_id") @db.Uuid
+  /// The referral that earned it (points) or that reached the milestone (Pro months).
+  referralId     String?              @map("referral_id") @db.Uuid
+  /// "pro:3" = milestone at 3 verified peers; "points:<referral id>" = points for one friend.
+  ruleKey        String               @map("rule_key")
+  kind           ReferralRewardKind
+  amount         Int
+  status         ReferralRewardStatus @default(PENDING)
+  /// Pro months: the subscription created or extended when granted.
+  subscriptionId String?              @map("subscription_id") @db.Uuid
+  note           String?
+  decidedById    String?              @map("decided_by_id") @db.Uuid
+  decidedAt      DateTime?            @map("decided_at") @db.Timestamptz(6)
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user           User                 @relation("ReferralRewardUser", fields: [userId], references: [id], onDelete: Cascade)
+  referral       Referral?            @relation(fields: [referralId], references: [id], onDelete: SetNull)
+  decidedBy      User?                @relation("ReferralRewardDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  subscription   Subscription?        @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, ruleKey])
+  @@index([status, createdAt])
+  @@map("referral_rewards")
 }

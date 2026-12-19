@@ -3,6 +3,18 @@
 All notable changes to DoctorDM 2.0 are recorded here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow milestones until the first release.
 
+## [Unreleased] — Refer-a-friend
+
+### Added
+
+- **Invite & earn** (`/account/invite/`, short link `/invite`): every member gets a personal invite link and a prewritten, editable message for a doctor, a clinic or hospital, or a friend, shared in one tap through WhatsApp, the phone's share sheet, SMS, email or copy. The page shows shares, link visits, sign-ups and verified invites, a rank with a progress bar (Bronze, Silver, Gold, Platinum), badges, rewards and a monthly leaderboard (short names only, opt-out). Linked from the account page and both dashboards.
+- Invite links `/r/CODE/` count the visit and remember the invite for 30 days; sign-up credits the referrer. An invite counts only once the invited account is verified (email for members, approved claim or listing for doctors, clinics and hospitals).
+- Non-cash rewards, editable by staff: free Pro months for doctors, clinics and hospitals at verified-colleague milestones (1, 3 and 10 by default; staff switch them on), points with no cash value for members. Professionals never earn for bringing in patients (NMC). See `docs/referrals.md`.
+- Anti-abuse: one mailbox (Gmail dots and +tags collapsed), account and phone count once; self-invites, sign-ups from the referrer's network, bursts from one network and more than 10 verified invites a day wait for a staff check.
+- Staff pages `/admin/referrals/` (funnel, invites needing a check, links to CRM prospects), `/admin/referrals/rewards/` (switch on or revoke Pro months) and `/admin/referrals/settings/`, under the new `referrals.manage` permission.
+- Sales CRM: an approved referred listing and its referrer get CRM activities, so sales can offer ads and marketing services to new verified listings and their advocates.
+- Migration `20261221090000_referrals` (`referral_codes`, `referral_clicks_daily`, `referrals`, `referral_rewards`).
+
 ## [Unreleased] — Ready for paid ads
 
 ### Fixed

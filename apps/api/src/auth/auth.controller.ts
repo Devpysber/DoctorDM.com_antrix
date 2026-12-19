@@ -11,6 +11,8 @@ import {
 import type { Response } from 'express';
 import { createZodDto } from 'nestjs-zod';
 import { loadEnv } from '../common/config/env';
+import { readReferralCookie } from '../referrals/cookie';
+import { REFERRAL_COOKIE } from '@doctordm/shared';
 import { AuthService } from './auth.service';
 import { type AuthContext, type AuthedRequest, SESSION_COOKIE } from './auth.types';
 import { assertSameOrigin, clientInfo, CurrentAuth, SessionGuard } from './guards';
@@ -53,8 +55,9 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     assertSameOrigin(req);
-    const s = await this.auth.register(body, clientInfo(req));
+    const s = await this.auth.register(body, clientInfo(req), readReferralCookie(req));
     setSessionCookie(res, s.token, s.expiresAt);
+    res.clearCookie(REFERRAL_COOKIE, { path: '/' });
     return { ok: true, emailVerificationSent: true };
   }
 

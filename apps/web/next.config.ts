@@ -39,6 +39,7 @@ const nextConfig: NextConfig = {
       { source: '/for-clinics', destination: '/institutions/', permanent: true },
       { source: '/for-hospitals', destination: '/institutions/', permanent: true },
       { source: '/claim', destination: '/claim-profile/', permanent: true },
+      { source: '/invite', destination: '/account/invite/', permanent: true },
       // Emails say "manage it from your dashboard": the account page links the right one.
       { source: '/dashboard', destination: '/account/', permanent: false },
     ];

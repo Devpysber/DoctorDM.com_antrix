@@ -20,6 +20,7 @@ import {
   Users,
 } from 'lucide-react';
 import Link from 'next/link';
+import { InviteBanner } from '@/components/invite-banner';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
 import { PlanNavLinks } from '@/components/plans/plan-pages';
@@ -272,6 +273,8 @@ export function InstitutionDashboard() {
             </div>
           </div>
         </header>
+
+        <InviteBanner peer />
 
         {notice && (
           <p

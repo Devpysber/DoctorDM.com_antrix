@@ -61,6 +61,23 @@ export class SalesHooksService {
     }
   }
 
+  /**
+   * Referral events on a listing (it joined through an invite, or it invites peers): a system
+   * activity on its CRM prospect, so sales can see advocates and new sign-ups worth a call about
+   * ads and marketing services. Failures never fail the caller.
+   */
+  async onReferral(ref: ListingRef | null, note: string, meta: Prisma.InputJsonValue) {
+    if (!ref) return;
+    try {
+      const id = await this.prospects.ensure(ref);
+      await this.prisma.db.salesActivity.create({
+        data: { prospectId: id, type: 'SYSTEM', note: note.slice(0, 2000), meta },
+      });
+    } catch (e) {
+      this.logger.error(`Referral sales hook failed: ${(e as Error).message}`);
+    }
+  }
+
   /** Email the listing's managers, if it has any. No patient details in email. */
   private async notifyManagers(s: ListingRef) {
     const where: Prisma.UserWhereInput =

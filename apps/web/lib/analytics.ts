@@ -10,7 +10,8 @@ export type AnalyticsEvent =
   | 'sign_up'
   | 'claim_started'
   | 'claim_submitted'
-  | 'correction_requested';
+  | 'correction_requested'
+  | 'share';
 
 type Params = Record<string, string | number | boolean | undefined>;
 type Gtag = (...args: unknown[]) => void;

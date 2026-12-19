@@ -392,6 +392,10 @@ export const PERMISSIONS = [
   ['subscriptions.manage', 'Handle upgrade requests and activate or end subscriptions'],
   ['sales.work', 'Work the sales CRM: call prospects, log calls, notes and follow-ups'],
   ['sales.manage', 'Manage the sales team, city territories, automations and the sales dashboard'],
+  [
+    'referrals.manage',
+    'Review referrals, grant or revoke referral rewards and edit the referral programme',
+  ],
 ] as const;
 
 /** Software plans (PRD 14). Free is implicit (no subscription). No prices here (PRD 14.6). */
@@ -418,6 +422,7 @@ export const ROLES: Record<string, { name: string; permissions: readonly string[
       'listings.import',
       'audit.read',
       'enquiries.review',
+      'referrals.manage',
     ],
   },
   VERIFICATION_EXECUTIVE: {
@@ -451,7 +456,7 @@ export const ROLES: Record<string, { name: string; permissions: readonly string[
   SALES_EXECUTIVE: { name: 'Sales Executive', permissions: ['sales.work'] },
   SALES_MANAGER: {
     name: 'Sales Manager',
-    permissions: ['sales.work', 'sales.manage', 'enquiries.review'],
+    permissions: ['sales.work', 'sales.manage', 'enquiries.review', 'referrals.manage'],
   },
   COMPLIANCE_REVIEWER: {
     name: 'Compliance Reviewer',

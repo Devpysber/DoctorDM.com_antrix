@@ -16,6 +16,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { SalesModule } from './sales/sales.module';
 import { SeoModule } from './seo/seo.module';
 import { OccasionsModule } from './occasions/occasions.module';
+import { ReferralsModule } from './referrals/referrals.module';
 import { SmsModule } from './sms/sms.module';
 
 @Module({
@@ -40,6 +41,7 @@ import { SmsModule } from './sms/sms.module';
     PlansModule,
     SalesModule,
     OccasionsModule,
+    ReferralsModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },

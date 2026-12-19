@@ -17,6 +17,7 @@ import { AuditService } from '../audit/audit.service';
 import { loadEnv } from '../common/config/env';
 import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { ReferralsService } from '../referrals/referrals.service';
 import type { AuthContext } from './auth.types';
 import { CodesService } from './codes.service';
 
@@ -30,6 +31,8 @@ const HASH_OPTIONS = {
 } as const;
 
 type ClientInfo = { ip?: string; userAgent?: string };
+/** The invite (code and share channel) the visitor arrived with, from the ddm_ref cookie. */
+type Invite = { code?: string; channel?: string };
 
 @Injectable()
 export class AuthService {
@@ -40,9 +43,10 @@ export class AuthService {
     private readonly codes: CodesService,
     private readonly mail: MailService,
     private readonly audit: AuditService,
+    private readonly referrals: ReferralsService,
   ) {}
 
-  async register(input: RegisterInput, client: ClientInfo) {
+  async register(input: RegisterInput, client: ClientInfo, invite: Invite = {}) {
     const db = this.prisma.db;
     if (await db.user.findUnique({ where: { email: input.email } })) {
       throw new ConflictException('An account with this email already exists. Log in instead.');
@@ -70,6 +74,11 @@ export class AuthService {
       entityType: 'user',
       entityId: user.id,
       ...client,
+    });
+    // Refer-a-friend: credit the invite, if any. Never fails the sign-up.
+    await this.referrals.attachOnSignup(user, invite.code, {
+      ip: client.ip,
+      channel: invite.channel,
     });
     await this.sendEmailCode(user.id, user.email);
     return this.createSession(user.id, client);
@@ -156,6 +165,8 @@ export class AuthService {
       entityType: 'user',
       entityId: userId,
     });
+    // A patient invited by a friend counts once their email is verified.
+    await this.referrals.onEmailVerified(userId);
   }
 
   /**

@@ -32,6 +32,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { CodesService } from '../auth/codes.service';
 import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { ReferralsService } from '../referrals/referrals.service';
 import { SeoService } from '../seo/seo.service';
 import { PrivateStorageService } from '../storage/private-storage.service';
 
@@ -104,6 +105,7 @@ export class ClaimsService {
     private readonly audit: AuditService,
     private readonly storage: PrivateStorageService,
     private readonly seo: SeoService,
+    private readonly referrals: ReferralsService,
   ) {}
 
   // ── Claimant ──────────────────────────────────────────────────────────────────
@@ -975,6 +977,8 @@ export class ClaimsService {
       subject: `Update on claim ${claim.reference}`,
       text: message[to]!,
     });
+    // Refer-a-friend: an invited professional or institution counts once approved.
+    if (to === 'APPROVED') await this.referrals.onClaimApproved(claim.id);
     // The public profile's verification label changed: let search engines recrawl it.
     if (to === 'APPROVED' || to === 'SUSPENDED') {
       this.seo.notifyProfessionalChanged(claim.professionalId);
