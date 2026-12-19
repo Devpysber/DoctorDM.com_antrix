@@ -6,6 +6,7 @@ import {
   Target,
   Users,
   Crown,
+  Gift,
   History,
   Inbox,
   PhoneCall,
@@ -55,6 +56,29 @@ export const ADMIN_NAV: { title: string; items: AdminNavItem[] }[] = [
         label: 'WhatsApp & automations',
         icon: Settings2,
         permission: 'sales.manage',
+      },
+    ],
+  },
+  {
+    title: 'Growth',
+    items: [
+      {
+        href: '/admin/referrals/',
+        label: 'Referrals',
+        icon: Users,
+        permission: 'referrals.manage',
+      },
+      {
+        href: '/admin/referrals/rewards/',
+        label: 'Referral rewards',
+        icon: Gift,
+        permission: 'referrals.manage',
+      },
+      {
+        href: '/admin/referrals/settings/',
+        label: 'Referral programme',
+        icon: Settings2,
+        permission: 'referrals.manage',
       },
     ],
   },
