@@ -1,11 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { LandingLinks } from '@/components/landing-links';
 import { InstitutionCard } from '@/components/institution-card';
 import { PageHeader } from '@/components/page-header';
 import { ProfessionalResults } from '@/components/professional-results';
 import { listCities, listSpecialties, searchInstitutions } from '@/lib/directory';
 import { landingRobots } from '@/lib/landing';
+import { areaLinks, topicLinks } from '@/lib/place-index';
+import { getCityPlaces } from '@/lib/places';
 import { openGraph } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
@@ -47,6 +50,7 @@ export default async function CityPage({ params, searchParams }: Props) {
   ]);
   const c = cities.find((x) => x.slug === city);
   if (!c) notFound();
+  const places = await getCityPlaces(city);
   return (
     <>
       <PageHeader
@@ -79,6 +83,15 @@ export default async function CityPage({ params, searchParams }: Props) {
         </div>
       </PageHeader>
       <div className="mx-auto max-w-7xl space-y-12 px-4 py-10 sm:px-6">
+        {places && (
+          <>
+            <LandingLinks
+              title={`What are you looking for in ${c.name}?`}
+              links={topicLinks(places)}
+            />
+            <LandingLinks title={`Areas of ${c.name}`} links={areaLinks(places)} max={60} />
+          </>
+        )}
         {institutions.total > 0 && (
           <section>
             <h2 className="text-lg font-semibold">{institutions.total} clinics and hospitals</h2>

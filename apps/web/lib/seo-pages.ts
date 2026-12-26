@@ -1,6 +1,7 @@
 import 'server-only';
 import { db } from './db';
 import { PUBLIC } from './directory';
+import { getPlaces } from './places';
 import { MIN_LISTINGS_FOR_INDEX } from './site';
 
 /**
@@ -79,8 +80,9 @@ export async function cityCoverage(): Promise<CityCoverage[]> {
 
 /** Every indexable landing-page path, with the last time its listings changed. */
 export async function landingPages(): Promise<{ path: string; lastModified: Date | null }[]> {
-  const [cities, specialties] = await Promise.all([
+  const [cities, places, specialties] = await Promise.all([
     cityCoverage(),
+    getPlaces(),
     db.specialty.findMany({
       select: {
         slug: true,
@@ -106,5 +108,7 @@ export async function landingPages(): Promise<{ path: string; lastModified: Date
       if (enough(s.count))
         pages.push({ path: `/locations/${c.slug}/${s.slug}/`, lastModified: c.lastModified });
   }
+  // Areas and kinds of care: "Andheri West", "Dental clinics in Mumbai" (lib/place-index.ts).
+  for (const p of places.pages) pages.push({ path: p.path, lastModified: p.lastModified });
   return pages;
 }

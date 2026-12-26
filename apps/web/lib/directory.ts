@@ -280,6 +280,17 @@ export async function searchInstitutions(params: InstitutionSearch) {
   return { total, items, page, pageCount: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
 }
 
+/** Cards for known listings, in the order given. Listings no longer public are left out. */
+export async function institutionCardsByIds(ids: string[]): Promise<InstitutionCardData[]> {
+  if (!ids.length) return [];
+  const rows = await db.institution.findMany({
+    where: { ...PUBLIC, id: { in: ids } },
+    include: institutionCardInclude,
+  });
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return ids.map((id) => byId.get(id)).filter((r): r is InstitutionCardData => Boolean(r));
+}
+
 export async function getInstitution(slug: string, kind: InstitutionKind) {
   return db.institution.findFirst({
     where: { slug, ...PUBLIC, ...kindTypes(kind) },

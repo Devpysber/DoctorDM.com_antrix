@@ -3,6 +3,18 @@
 All notable changes to DoctorDM 2.0 are recorded here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow milestones until the first release.
 
+## [Unreleased] — City, area and care landing pages
+
+### Added
+
+- Landing pages for a kind of care in a city (`/locations/mumbai/dental-clinics/`), an area (`/locations/mumbai/andheri-west/`) and a kind of care in an area (`/locations/mumbai/andheri-west/skin-clinics/`), built from the listings. Only pages with 5 or more listings are indexed. See `docs/seo.md`.
+- Links between these pages, city pages, specialty pages, the footer and every clinic and hospital profile; `ItemList` structured data; sitemap and llms.txt entries.
+- "Submit changed pages now" also sends the landing pages to IndexNow.
+
+### Fixed
+
+- Phone numbers and emails typed into an imported address no longer show on public pages.
+
 ## [Unreleased] — Refer-a-friend
 
 ### Added

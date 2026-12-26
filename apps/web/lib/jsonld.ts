@@ -1,11 +1,11 @@
 import type { getInstitution, getProfessional } from './directory';
-import { splitSampleName } from './format';
+import { publicAddressLine, splitSampleName } from './format';
 import { absoluteUrl, SITE_DESCRIPTION, SITE_NAME } from './site';
 
 /**
  * schema.org structured data (PRD 21.3). Only types that describe what the page really shows:
- * Organization, WebSite, Person (with MedicalSpecialty), Hospital / MedicalClinic, FAQPage and
- * BreadcrumbList. Never AggregateRating or Review: DoctorDM does not publish ratings or reviews.
+ * Organization, WebSite, Person (with MedicalSpecialty), Hospital / MedicalClinic, FAQPage,
+ * ItemList and BreadcrumbList. Never AggregateRating or Review: DoctorDM does not publish ratings or reviews.
  */
 
 type Thing = Record<string, unknown>;
@@ -88,6 +88,30 @@ export function faqJsonLd(faqs: { question: string; answer: string }[]): Thing {
   };
 }
 
+/** The listings shown on a landing page, in the order shown. Names and links only. */
+export function itemListJsonLd(o: {
+  name: string;
+  path: string;
+  total: number;
+  firstPosition: number;
+  items: { name: string; path: string }[];
+}): Thing {
+  return {
+    '@context': CONTEXT,
+    '@type': 'ItemList',
+    name: o.name,
+    url: absoluteUrl(o.path),
+    numberOfItems: o.total,
+    itemListOrder: 'https://schema.org/ItemListOrderAscending',
+    itemListElement: o.items.map((i, n) => ({
+      '@type': 'ListItem',
+      position: o.firstPosition + n,
+      name: i.name,
+      url: absoluteUrl(i.path),
+    })),
+  };
+}
+
 type Address = {
   line1: string;
   line2: string | null;
@@ -102,7 +126,11 @@ type Address = {
 function postalAddress(a: Address): Thing {
   return clean({
     '@type': 'PostalAddress',
-    streetAddress: [a.line1, a.line2].filter(Boolean).join(', '),
+    streetAddress: [a.line1, a.line2]
+      .filter((l) => l !== null)
+      .map(publicAddressLine)
+      .filter(Boolean)
+      .join(', '),
     addressLocality: a.locality ? `${a.locality.name}, ${a.city.name}` : a.city.name,
     addressRegion: a.state?.name,
     postalCode: a.postalCode,

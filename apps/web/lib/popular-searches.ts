@@ -1,8 +1,9 @@
 import 'server-only';
 import { db } from './db';
+import { getPlaces } from './places';
 
 /**
- * Footer "popular searches": city and city × specialty landing pages that have enough listings
+ * Footer "popular searches": city, city × specialty and city × care landing pages that have enough listings
  * to be useful. Pages below MIN_LISTINGS are marked noindex by the SEO work, so we do not link
  * them site-wide. Counts mirror searchProfessionals (public records, any listed affiliation).
  */
@@ -14,7 +15,8 @@ export async function popularSearches(limit = 12): Promise<{
   cities: PopularLink[];
   combos: PopularLink[];
 }> {
-  const [cityRows, comboRows] = await Promise.all([
+  const [{ pages }, cityRows, comboRows] = await Promise.all([
+    getPlaces(),
     db.$queryRaw<{ slug: string; name: string; n: bigint }[]>`
       SELECT c.slug, c.name, COUNT(DISTINCT p.id) AS n
       FROM professionals p
@@ -48,9 +50,18 @@ export async function popularSearches(limit = 12): Promise<{
       href: `/locations/${r.slug}/`,
       label: `Doctors in ${r.name}`,
     })),
-    combos: comboRows.map((r) => ({
-      href: `/locations/${r.city_slug}/${r.spec_slug}/`,
-      label: `${r.spec} in ${r.city}`,
-    })),
+    combos: [
+      ...comboRows.map((r) => ({
+        href: `/locations/${r.city_slug}/${r.spec_slug}/`,
+        label: `${r.spec} in ${r.city}`,
+      })),
+      // At most three per city, so one large city does not fill the footer.
+      ...pages
+        .filter((p) => p.topic && !p.area)
+        .sort((a, b) => b.count - a.count)
+        .filter((p, _, all) => all.filter((x) => x.city === p.city).indexOf(p) < 3)
+        .slice(0, limit)
+        .map((p) => ({ href: p.path, label: p.label })),
+    ],
   };
 }

@@ -96,6 +96,10 @@ export async function readIndexNowEnabled(prisma: PrismaClient): Promise<boolean
 
 const PUBLIC = { recordStatus: 'ACTIVE', visibility: 'PUBLIC', deletedAt: null } as const;
 
+/** Every <loc> in a sitemap file, with XML entities decoded. */
+export const sitemapLocs = (xml: string): string[] =>
+  [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]!.trim().replace(/&amp;/g, '&'));
+
 /** Absolute URLs of public profiles created or changed since `since` (all of them when null). */
 export async function changedProfileUrls(
   prisma: PrismaClient,
@@ -127,6 +131,8 @@ export async function pingIndexNow(
   opts: {
     siteUrl: string | undefined;
     urls?: readonly string[];
+    /** Added to a full sweep, e.g. the landing pages whose listings changed. */
+    extraUrls?: readonly string[];
     force?: boolean;
     fetchImpl?: typeof fetch;
   },
@@ -135,13 +141,14 @@ export async function pingIndexNow(
   if (!opts.force && !(await readIndexNowEnabled(prisma))) return null;
   const state = await ensureIndexNowState(prisma);
   const startedAt = new Date();
-  const urls =
-    opts.urls ??
-    (await changedProfileUrls(
+  const urls = opts.urls ?? [
+    ...(await changedProfileUrls(
       prisma,
       opts.siteUrl,
       state.lastSubmittedAt ? new Date(state.lastSubmittedAt) : null,
-    ));
+    )),
+    ...(opts.extraUrls ?? []),
+  ];
   let result: NonNullable<IndexNowState['lastResult']>;
   try {
     result = await submitIndexNow({

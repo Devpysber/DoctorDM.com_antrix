@@ -8,6 +8,7 @@ import {
   formatHours,
   institutionHref,
   institutionTypeText,
+  publicAddressLine,
   splitSampleName,
 } from '@/lib/format';
 import { DirectionsButton, ShowPhone } from './contact-actions';
@@ -92,7 +93,7 @@ export function InstitutionCard({
                 <span className="min-w-0">
                   {place.line1 && (
                     <span className="line-clamp-1 break-all sm:break-normal">
-                      {splitSampleName(place.line1).name}
+                      {publicAddressLine(place.line1)}
                     </span>
                   )}
                   <span className="font-medium text-secondary">{where}</span>

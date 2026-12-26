@@ -66,18 +66,46 @@ API: `GET`/`PUT /api/v1/admin/seo/settings`, `POST /api/v1/admin/seo/indexnow` (
 
 Built from live data, never from templates with invented text (`apps/web/lib/landing.ts`):
 
-| Page                             | Example                                |
-| -------------------------------- | -------------------------------------- |
-| `/specialties/<specialty>/`      | Cardiology specialists in India        |
-| `/locations/<city>/`             | Doctors, clinics and hospitals in Pune |
-| `/locations/<city>/<specialty>/` | Cardiology in Mumbai                   |
-| `/locations/<city>/hospitals/`   | Hospitals in Pune                      |
-| `/locations/<city>/clinics/`     | Clinics in Bengaluru                   |
+| Page                               | Example                                |
+| ---------------------------------- | -------------------------------------- |
+| `/specialties/<specialty>/`        | Cardiology specialists in India        |
+| `/locations/<city>/`               | Doctors, clinics and hospitals in Pune |
+| `/locations/<city>/<specialty>/`   | Cardiology in Mumbai                   |
+| `/locations/<city>/hospitals/`     | Hospitals in Pune                      |
+| `/locations/<city>/clinics/`       | Clinics in Bengaluru                   |
+| `/locations/<city>/<care>/`        | Dental clinics in Mumbai               |
+| `/locations/<city>/<area>/`        | Clinics and hospitals in Powai, Mumbai |
+| `/locations/<city>/<area>/<care>/` | Skin clinics in Andheri West, Mumbai   |
 
 Every sentence and FAQ answer comes from counts in the database (listings, how many are registration
 verified, today's month). A page is **indexable and in the sitemap only with at least 3 public listings**
 (`MIN_LISTINGS_FOR_INDEX`); thinner pages and later result pages are `noindex, follow` (PRD 4.7: no indexable
 pages with insufficient information; PRD 21.4: avoid thousands of thin pages).
+
+### Area and care pages
+
+`lib/care.ts` works out two things from facts a listing already has, without writing to the database:
+
+- **Kind of care** (dental, skin, IVF, blood banks and so on): from the listing's type, name and departments. A
+  name that does not say what the clinic does is left out rather than guessed, and the pages say the grouping is
+  not a check of services. Ambulance, blood bank and home-care listings never appear on hospital, clinic or
+  medical care pages for an area.
+- **Area**: the address's locality when set, otherwise the area at the end of the imported address line
+  ("…, Shastri Nagar, Andheri West"). Roads, landmarks and block numbers are ignored.
+
+`lib/place-index.ts` builds the city → area → care tree and `lib/places.ts` keeps it in memory for 5 minutes.
+Rules against thin or repeated pages:
+
+- indexable, linked and in the sitemap only with **5 or more** listings (`MIN_LISTINGS_FOR_CARE_PAGE`); 1 to 4 is
+  `noindex`, none is a 404, and pages appear by themselves as listings are added;
+- an area that is at least 90% one side redirects to it (Bandra → Bandra West);
+- a page whose list is at least 90% the same as a narrower or wider page has its canonical set to that page.
+
+To add a kind of care, add an entry to `CARES`. Its slug must not equal a specialty slug.
+
+Landing pages, city pages, footer, `/locations/`, specialty pages and every clinic and hospital profile link to
+each other. Each list has `ItemList` structured data (names and links only). Contact details typed into an
+imported address are removed from public pages (`publicAddressLine`).
 
 ## Faster indexing: IndexNow
 
@@ -88,7 +116,7 @@ The key is generated on first use, stored in `system_settings` (`seo.indexnow`) 
 - after the listing importer publishes records (`pnpm db:import`, `--publish-imported`): every profile changed
   since the last full submission;
 - when a claim is approved or suspended (the profile's verification label changes);
-- when staff press "Submit changed pages now".
+- when staff press "Submit changed pages now", which also sends every page in `/sitemaps/locations.xml`.
 
 Failures are recorded (shown on the admin page) and never block publishing.
 

@@ -7,6 +7,7 @@ import {
   scopeText,
   splitSampleName,
   yearsSinceFirstQualification,
+  publicAddressLine,
 } from './format';
 
 describe('format helpers', () => {
@@ -62,6 +63,18 @@ describe('format helpers', () => {
   it('builds a maps link without the sample prefix', () => {
     expect(directionsHref(['[SAMPLE] 3 Example Street', null, 'Bengaluru'])).toBe(
       'https://www.google.com/maps/search/?api=1&query=3%20Example%20Street%2C%20Bengaluru',
+    );
+  });
+});
+
+describe('publicAddressLine', () => {
+  it('removes phone numbers and emails and keeps the address', () => {
+    expect(
+      publicAddressLine('3rd Floor, Mobile +91 9000000001 Email : a.b@example.co, Bandra West'),
+    ).toBe('3rd Floor, Bandra West');
+    expect(publicAddressLine('Shop 4, 90000 00001, Juhu')).toBe('Shop 4, Juhu');
+    expect(publicAddressLine('402/403, 4-8-138, New Link Rd 400053')).toBe(
+      '402/403, 4-8-138, New Link Rd 400053',
     );
   });
 });
