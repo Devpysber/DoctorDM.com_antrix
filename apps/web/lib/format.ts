@@ -81,11 +81,28 @@ export function formatDateString(iso: string): string {
   );
 }
 
+/**
+ * An address line without contact details. A few imported addresses contain a phone number or
+ * email; those are for signed-in visitors only, so they never go into a public page.
+ */
+export function publicAddressLine(line: string): string {
+  return splitSampleName(line)
+    .name.replace(/\b(e-?mail|mail)?\s*:?\s*[\w.+-]+@[\w-]+(\.[\w-]+)+/gi, '')
+    .replace(
+      /(\b(mobile|mob|phone|ph|tel|call|contact|whatsapp)\b[\s.:-]*(no)?[\s.:-]*)?(\+91[\s-]?|\b0)?\b[6-9]\d{4}[\s-]?\d{5}\b/gi,
+      '',
+    )
+    .replace(/\s+/g, ' ')
+    .replace(/\s+,/g, ',')
+    .replace(/(,\s*){2,}/g, ', ')
+    .replace(/^[\s,]+|[\s,]+$/g, '');
+}
+
 /** A Google Maps search link for an address (opens the map app on phones). No API key needed. */
 export function directionsHref(parts: (string | null | undefined)[]): string {
   const query = parts
     .filter(Boolean)
-    .map((p) => splitSampleName(p as string).name)
+    .map((p) => publicAddressLine(p as string))
     .join(', ');
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }

@@ -8,7 +8,7 @@ import type { SitemapEntry } from './sitemap-xml';
 /**
  * XML sitemaps (PRD 21.2). /sitemap.xml is an index pointing at:
  *   pages.xml            fixed pages (home, directories, policies)
- *   locations.xml        city, specialty and city × specialty pages with enough listings
+ *   locations.xml        city, area, care and specialty pages with enough listings
  *   professionals-N.xml  public professional profiles, 10,000 per file
  *   institutions-N.xml   public clinic and hospital profiles, 10,000 per file
  * <lastmod> carries the record's real updated_at: Google reads it instead of sitemap pings.

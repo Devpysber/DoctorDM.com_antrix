@@ -1,7 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
-import { generateIndexNowKey, isValidIndexNowKey, submitIndexNow } from './seo';
+import { generateIndexNowKey, isValidIndexNowKey, sitemapLocs, submitIndexNow } from './seo';
 
 describe('IndexNow', () => {
+  it('reads page addresses from a sitemap', () => {
+    expect(
+      sitemapLocs(
+        '<urlset><url><loc>https://x.in/a/?a=1&amp;b=2</loc></url><url><loc>https://x.in/b/</loc></url></urlset>',
+      ),
+    ).toEqual(['https://x.in/a/?a=1&b=2', 'https://x.in/b/']);
+  });
+
   it('generates valid, distinct keys', () => {
     const k = generateIndexNowKey();
     expect(isValidIndexNowKey(k)).toBe(true);

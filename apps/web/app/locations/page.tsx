@@ -3,6 +3,8 @@ import { MapPin } from 'lucide-react';
 import Link from 'next/link';
 import { PageHeader } from '@/components/page-header';
 import { listCities } from '@/lib/directory';
+import { topicLinks } from '@/lib/place-index';
+import { getPlaces } from '@/lib/places';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
@@ -11,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default async function LocationsPage() {
-  const cities = await listCities();
+  const [cities, { cities: places }] = await Promise.all([listCities(), getPlaces()]);
   return (
     <>
       <PageHeader
@@ -35,6 +37,19 @@ export default async function LocationsPage() {
               <p className="mt-3 text-xs text-muted-foreground">
                 {c.localities.map((l) => l.name).join(' · ')}
               </p>
+            )}
+            {places.has(c.slug) && (
+              <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                {topicLinks(places.get(c.slug)!)
+                  .slice(0, 6)
+                  .map((l) => (
+                    <li key={l.href}>
+                      <Link href={l.href} className="text-primary hover:underline">
+                        {l.label}
+                      </Link>
+                    </li>
+                  ))}
+              </ul>
             )}
           </li>
         ))}

@@ -34,6 +34,7 @@ import {
   initials,
   institutionHref,
   scopeText,
+  publicAddressLine,
   splitSampleName,
   yearsSinceFirstQualification,
 } from '@/lib/format';
@@ -292,7 +293,7 @@ export default async function ProfessionalPage({ params }: Props) {
                       {addr && (
                         <p className="mt-2 flex items-start gap-2 text-sm text-muted-foreground">
                           <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
-                          {splitSampleName(addr.line1).name},{' '}
+                          {publicAddressLine(addr.line1)},{' '}
                           {[addr.locality?.name, addr.city.name, addr.state.name]
                             .filter(Boolean)
                             .join(', ')}{' '}
@@ -342,7 +343,7 @@ export default async function ProfessionalPage({ params }: Props) {
                   <p className="flex items-start gap-2.5">
                     <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                     <span>
-                      {splitSampleName(practiceAddr.line1).name},{' '}
+                      {publicAddressLine(practiceAddr.line1)},{' '}
                       {[practiceAddr.locality?.name, practiceAddr.city.name]
                         .filter(Boolean)
                         .join(', ')}{' '}

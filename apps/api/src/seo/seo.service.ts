@@ -4,6 +4,7 @@ import {
   INDEXNOW_STATE_KEY,
   pingIndexNow,
   SEO_SETTINGS_KEY,
+  sitemapLocs,
 } from '@doctordm/database';
 import { profilePath } from '@doctordm/shared';
 import { parseSeoSettings, type SeoSettings } from '@doctordm/validation';
@@ -67,10 +68,31 @@ export class SeoService {
     return this.getSettings();
   }
 
-  /** Staff "submit now": the given URLs, or every profile changed since the last submission. */
+  /**
+   * City, area and care landing pages, read from the site's own sitemap because the website
+   * decides which of them have enough listings. Empty when the site cannot be reached.
+   */
+  private async landingUrls(siteUrl: string | undefined): Promise<string[]> {
+    if (!siteUrl) return [];
+    try {
+      const res = await fetch(new URL('/sitemaps/locations.xml', siteUrl), {
+        signal: AbortSignal.timeout(15_000),
+      });
+      return res.ok ? sitemapLocs(await res.text()) : [];
+    } catch (err) {
+      this.logger.warn(`Landing pages not added to IndexNow: ${String(err)}`);
+      return [];
+    }
+  }
+
+  /**
+   * Staff "submit now": the given URLs, or every profile changed since the last submission
+   * plus the landing pages.
+   */
   async submitNow(auth: AuthContext, urls?: string[]) {
     const siteUrl = loadEnv().SITE_URL;
-    const result = await pingIndexNow(this.prisma.db, { siteUrl, urls, force: true });
+    const extraUrls = urls ? [] : await this.landingUrls(siteUrl);
+    const result = await pingIndexNow(this.prisma.db, { siteUrl, urls, extraUrls, force: true });
     await this.audit.log({
       actorId: auth.userId,
       action: 'seo.indexnow_submitted',

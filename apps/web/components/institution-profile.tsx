@@ -16,6 +16,7 @@ import { notFound } from 'next/navigation';
 import { TrackEvent } from '@/components/analytics';
 import { JsonLd } from '@/components/json-ld';
 import { Breadcrumbs } from '@/components/page-header';
+import { LandingLinks } from '@/components/landing-links';
 import { Disclaimer, ProfileSection, ReportIncorrect } from '@/components/profile-parts';
 import { ProfessionalCard } from '@/components/professional-card';
 import { DirectionsButton, ShowPhone } from '@/components/contact-actions';
@@ -32,9 +33,17 @@ import {
   formatDate,
   formatHours,
   institutionTypeText,
+  publicAddressLine,
   scopeText,
   splitSampleName,
 } from '@/lib/format';
+import {
+  canonicalPath,
+  MIN_LISTINGS_FOR_CARE_PAGE,
+  placePath,
+  topicLinks,
+} from '@/lib/place-index';
+import { getCityPlaces } from '@/lib/places';
 import { openGraph } from '@/lib/site';
 
 export async function institutionMetadata(slug: string, kind: InstitutionKind): Promise<Metadata> {
@@ -114,11 +123,48 @@ export async function InstitutionProfile({ slug, kind }: { slug: string; kind: I
     : null;
   const hasPhone = i.branches.some((b) => b.phone);
 
+  // Where this listing sits in the directory: its city, area and kinds of care.
+  const places = mainAddr ? await getCityPlaces(mainAddr.city.slug) : undefined;
+  const entry = places?.entries.find((e) => e.id === i.id);
+  const area = entry?.areaSlug ? places?.areas.get(entry.areaSlug) : undefined;
+  const areaPage =
+    places && area && area.count >= MIN_LISTINGS_FOR_CARE_PAGE
+      ? {
+          slug: area.slug,
+          label: area.name,
+          href: canonicalPath(places, area.slug),
+          count: area.count,
+        }
+      : null;
+  const topics = [...(entry?.care ?? []), kind === 'hospital' ? 'hospitals' : 'clinics'];
+  const related = places
+    ? [
+        ...(areaPage
+          ? topicLinks(places, areaPage.slug)
+              .filter((l) => topics.includes(l.slug) && l.href !== areaPage.href)
+              .map((l) => ({ ...l, label: `${l.label} in ${areaPage.label}` }))
+          : []),
+        ...topicLinks(places)
+          .filter((l) => topics.includes(l.slug))
+          .map((l) => ({ ...l, label: `${l.label} in ${places.name}` })),
+      ]
+    : [];
+
   return (
     <div className="mx-auto max-w-7xl px-4 pb-28 pt-8 sm:px-6 lg:pb-8">
       <JsonLd data={institutionJsonLd(i)} />
       <TrackEvent event="institution_profile_viewed" params={{ type: i.type }} />
-      <Breadcrumbs items={[listPath, { label: name }]} />
+      <Breadcrumbs
+        items={
+          places
+            ? [
+                { href: placePath(places.slug), label: places.name },
+                ...(areaPage ? [{ href: areaPage.href, label: areaPage.label }] : []),
+                { label: name },
+              ]
+            : [listPath, { label: name }]
+        }
+      />
       <Card className="mt-6 overflow-hidden">
         <div
           className="relative h-28 bg-gradient-to-r from-secondary to-primary"
@@ -182,7 +228,7 @@ export async function InstitutionProfile({ slug, kind }: { slug: string; kind: I
                     </p>
                     {a && (
                       <p className="mt-2 text-sm text-muted-foreground">
-                        {splitSampleName(a.line1).name},{' '}
+                        {publicAddressLine(a.line1)},{' '}
                         {[a.locality?.name, a.city.name, a.state.name].filter(Boolean).join(', ')}{' '}
                         {a.postalCode}
                       </p>
@@ -304,6 +350,12 @@ export async function InstitutionProfile({ slug, kind }: { slug: string; kind: I
           </p>
         </aside>
       </div>
+
+      {related.length > 0 && (
+        <div className="mt-10">
+          <LandingLinks title="More places to look" links={related} max={8} />
+        </div>
+      )}
 
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 p-3 shadow-[0_-8px_24px_-12px_rgb(0_0_0/0.15)] backdrop-blur sm:hidden">
         <div className="mx-auto flex max-w-xl gap-2">

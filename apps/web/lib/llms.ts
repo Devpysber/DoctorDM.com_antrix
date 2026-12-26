@@ -1,6 +1,7 @@
 import 'server-only';
 import { db } from './db';
 import { PUBLIC } from './directory';
+import { getPlaces } from './places';
 import { cityCoverage } from './seo-pages';
 import { absoluteUrl, MIN_LISTINGS_FOR_INDEX, SITE_DESCRIPTION } from './site';
 
@@ -46,7 +47,8 @@ const SECTIONS = `## Directory
 - [Contact](${absoluteUrl('/contact/')})`;
 
 async function cityLines(limitSpecialties: number) {
-  const cities = (await cityCoverage()).filter(
+  const [coverage, { pages }] = await Promise.all([cityCoverage(), getPlaces()]);
+  const cities = coverage.filter(
     (c) => c.professionals + c.hospitals + c.clinics >= MIN_LISTINGS_FOR_INDEX,
   );
   return cities.map((c) => {
@@ -66,6 +68,11 @@ async function cityLines(limitSpecialties: number) {
           `  - [${s.name} in ${c.name}](${absoluteUrl(`/locations/${c.slug}/${s.slug}/`)}): ${s.count} professionals`,
         ),
       );
+    pages
+      .filter((p) => p.city === c.slug)
+      .sort((a, b) => b.count - a.count)
+      .slice(0, limitSpecialties * 2)
+      .forEach((p) => parts.push(`  - [${p.label}](${absoluteUrl(p.path)}): ${p.count} listings`));
     return parts.join('\n');
   });
 }
