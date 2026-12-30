@@ -28,6 +28,7 @@ export const STATIC_PATHS = [
   '/institutions/',
   '/about/',
   '/contact/',
+  '/report/',
   '/verification-policy/',
   '/professional-policy/',
   '/privacy/',

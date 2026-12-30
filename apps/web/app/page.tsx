@@ -374,7 +374,7 @@ export default async function HomePage() {
             [
               FileSearch,
               'How information is collected',
-              'From official registers, institutions and professionals themselves. Each record keeps its source.',
+              'Basic clinic and hospital details come from public online business listings until the owner claims them. Professionals and institutions add the rest.',
             ],
             [
               ClipboardCheck,

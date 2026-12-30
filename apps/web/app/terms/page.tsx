@@ -4,6 +4,7 @@ import { InfoPage } from '@/components/info-page';
 import {
   CONTACT_EMAIL,
   GRIEVANCE_ADDRESS,
+  GRIEVANCE_DAYS,
   GRIEVANCE_OFFICER,
   LEGAL_LAST_UPDATED,
   OPERATOR_NAME,
@@ -65,14 +66,18 @@ export default function TermsPage() {
 
       <h2 id="information">2. Information on listings</h2>
       <p>
-        Listing information comes from public sources, official registers and the professionals and
-        institutions themselves. We work to keep it accurate but cannot guarantee that every detail
-        is complete or current: timings, fees, doctors and services change. Please confirm important
-        details with the professional or institution before you visit. Ratings or reviews shown from
-        third parties (such as Google) are their content, shown as they provide it.
+        Listing information comes from public sources, including public online business listings,
+        and from the professionals and institutions themselves. Until a listing is claimed and
+        checked, its details are unverified and the listing says so. We work to keep it accurate but
+        cannot guarantee that every detail is complete or current: timings, fees, doctors and
+        services change. Please confirm important details with the professional or institution
+        before you visit. Ratings or reviews shown from third parties (such as Google) are their
+        content, shown as they provide it.
       </p>
       <p>
-        If something is wrong, tell us at {mail} with the link to the page and we will review it.
+        If something is wrong, or you want your own listing removed, use our{' '}
+        <Link href="/report/">report and request form</Link> or write to {mail}, and we will review
+        it.
       </p>
 
       <h2 id="accounts">3. Accounts</h2>
@@ -132,8 +137,10 @@ export default function TermsPage() {
       <h2 id="paid-plans">6. Paid plans</h2>
       <p>
         Professionals and institutions may choose optional paid plans for extra profile tools, such
-        as an enquiry form. Prices and terms are shown or agreed before you pay. A paid plan never
-        changes a listing&rsquo;s position in search or its verification status.
+        as an enquiry form. They are a fixed fee for software, never charged per patient, enquiry or
+        appointment. Before you pay we give you the price including taxes, the period, and the
+        renewal, cancellation and refund terms in writing. A paid plan never changes a
+        listing&rsquo;s position in search or its verification status.
       </p>
 
       <h2 id="acceptable-use">7. Acceptable use</h2>
@@ -148,10 +155,44 @@ export default function TermsPage() {
           try to break, overload or get around the security of the site, or access areas you are not
           allowed into;
         </li>
-        <li>
-          upload anything unlawful, harmful, defamatory or that infringes others&rsquo; rights.
-        </li>
       </ul>
+      <p>
+        You must also not host, display, upload, publish or share anything on or through DoctorDM
+        that:
+      </p>
+      <ul>
+        <li>belongs to someone else and that you have no right to use;</li>
+        <li>
+          is obscene, pornographic, paedophilic, invades another person&rsquo;s privacy (including
+          bodily privacy), or insults or harasses anyone on the basis of gender;
+        </li>
+        <li>
+          is racially or ethnically objectionable, promotes hatred or violence between groups, or
+          relates to or encourages money laundering or gambling;
+        </li>
+        <li>is harmful to a child;</li>
+        <li>infringes a patent, trademark, copyright or other proprietary right;</li>
+        <li>
+          deceives or misleads people about where a message comes from, or knowingly communicates
+          misinformation or information that is plainly false or misleading;
+        </li>
+        <li>impersonates another person, including with AI-generated or altered media;</li>
+        <li>
+          threatens the unity, integrity, defence, security or sovereignty of India, friendly
+          relations with foreign States or public order, or encourages an offence;
+        </li>
+        <li>contains a virus or other code meant to damage or limit a computer resource;</li>
+        <li>
+          advertises a cure for a condition the Drugs and Magic Remedies (Objectionable
+          Advertisements) Act, 1954 covers, or anything about determining or selecting the sex of a
+          baby (Pre-Conception and Pre-Natal Diagnostic Techniques Act, 1994);
+        </li>
+        <li>breaks any other law in force.</li>
+      </ul>
+      <p>
+        If you break these rules we may remove the content and suspend or end your access. We may
+        also have to keep related records and report the matter to the authorities.
+      </p>
 
       <h2 id="ip">8. Our content</h2>
       <p>
@@ -173,10 +214,13 @@ export default function TermsPage() {
       <p>
         If you find content on DoctorDM that is false, unlawful or infringes your rights, or you
         have a complaint about the site, write to our Grievance Officer, {GRIEVANCE_OFFICER}, at{' '}
-        {mail}
-        (post: {GRIEVANCE_ADDRESS}) with the page link and the reason. We acknowledge complaints
-        within 24 hours and aim to resolve them within 15 days, as the Information Technology
-        (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021 require.
+        {mail} (post: {GRIEVANCE_ADDRESS}), or use the{' '}
+        <Link href="/report/">report and request form</Link>, with the page link and the reason. We
+        acknowledge complaints within 24 hours and resolve them within {GRIEVANCE_DAYS} days, and
+        act on most requests to remove unlawful content within 36 hours, as the Information
+        Technology (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021 require.
+        Content that a court or an authorised government officer orders us to remove is taken down
+        within the time the law sets.
       </p>
 
       <h2 id="changes">11. Changes and governing law</h2>

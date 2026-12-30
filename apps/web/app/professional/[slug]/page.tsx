@@ -429,7 +429,7 @@ export default async function ProfessionalPage({ params }: Props) {
           )}
 
           {enquiries && <EnquiryForm subjectType="professional" slug={p.slug} name={name} />}
-          <ReportIncorrect subject="this professional" />
+          <ReportIncorrect subject="this professional" kind="professional" slug={p.slug} />
           <p className="px-1 text-xs text-muted-foreground">
             Last updated {formatDate(p.updatedAt)}
           </p>

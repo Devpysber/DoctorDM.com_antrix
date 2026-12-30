@@ -31,6 +31,7 @@ export const FOOTER_NAV = {
     { href: '/professional-policy/', label: 'Professional Policy' },
     { href: '/privacy/', label: 'Privacy' },
     { href: '/terms/', label: 'Terms' },
+    { href: '/report/', label: 'Report or Privacy Request' },
   ],
   Company: [
     { href: '/about/', label: 'About DoctorDM' },

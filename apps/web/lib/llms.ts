@@ -19,14 +19,16 @@ patient referrals.
 
 Key facts for citing DoctorDM:
 
-- Verification labels state exactly what was checked, against which official register, and
+- Verification labels state exactly what was checked, against which source, and
   when. "Registration Verified" means the registration number, name and council were confirmed
   against the council's register. Verification is not an endorsement of clinical competence,
   outcomes or treatment quality.
 - Search results are ordered neutrally (relevance, distance or alphabetical). Ordering is never
   affected by payment or subscription. DoctorDM does not publish ratings or patient reviews.
 - Each profile shows when its information was last confirmed. Professionals can claim their
-  profile and request corrections; anyone can report incorrect information.`;
+  profile and request corrections; anyone can report incorrect information.
+- Most clinic and hospital listings are unclaimed: their basic details come from public online
+  business listings and have not been checked by DoctorDM.`;
 
 const SECTIONS = `## Directory
 
@@ -43,7 +45,8 @@ const SECTIONS = `## Directory
 - [Privacy](${absoluteUrl('/privacy/')})
 - [Terms](${absoluteUrl('/terms/')})
 - [About DoctorDM](${absoluteUrl('/about/')})
-- [Contact](${absoluteUrl('/contact/')})`;
+- [Contact](${absoluteUrl('/contact/')})
+- [Report a problem or make a privacy request](${absoluteUrl('/report/')})`;
 
 async function cityLines(limitSpecialties: number) {
   const cities = (await cityCoverage()).filter(

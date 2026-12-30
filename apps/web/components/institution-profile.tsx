@@ -298,7 +298,7 @@ export async function InstitutionProfile({ slug, kind }: { slug: string; kind: I
             </Card>
           )}
           {enquiries && <EnquiryForm subjectType="institution" slug={i.slug} name={name} />}
-          <ReportIncorrect subject="this institution" />
+          <ReportIncorrect subject="this institution" kind="institution" slug={i.slug} />
           <p className="px-1 text-xs text-muted-foreground">
             Last updated {formatDate(i.updatedAt)}
           </p>

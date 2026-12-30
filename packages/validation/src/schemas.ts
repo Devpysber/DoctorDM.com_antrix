@@ -1,3 +1,4 @@
+import { prohibitedClaimMessage } from './ad-claims';
 import { z } from 'zod';
 import { ClaimType } from '@doctordm/shared';
 import { normalizeEmail, normalizeIndianMobile } from './normalize';
@@ -78,7 +79,7 @@ export const passwordSchema = z
  * (DPDP Act 2023 s.6: consent must be specific and provable). Bump it when either page changes in
  * a way that needs fresh acceptance.
  */
-export const LEGAL_NOTICE_VERSION = '2026-12-19';
+export const LEGAL_NOTICE_VERSION = '2026-12-31';
 
 export const registerSchema = z.object({
   fullName: z.string().trim().min(2).max(200),
@@ -254,11 +255,18 @@ const optionalText = (max: number) =>
     .transform((v) => (v === '' ? null : v))
     .nullable();
 
+/** Free text owners publish without staff review: advertising claims are refused (ad-claims.ts). */
+const factualText = (max: number) =>
+  optionalText(max).superRefine((v, ctx) => {
+    const message = prohibitedClaimMessage(v);
+    if (message) ctx.addIssue({ code: 'custom', message });
+  });
+
 /** Details the profile owner may change directly: they are not verified fields. */
 export const professionalDetailsSchema = z
   .object({
-    professionalTitle: optionalText(120).optional(),
-    about: optionalText(2000).optional(),
+    professionalTitle: factualText(120).optional(),
+    about: factualText(2000).optional(),
   })
   .refine((d) => d.professionalTitle !== undefined || d.about !== undefined, {
     message: 'Nothing to update',
@@ -361,7 +369,7 @@ const HOURS_ROWS = consultationHoursSchema.shape.hours;
 /** Institution details that are not verified: applied at once and logged. */
 export const institutionDetailsSchema = z
   .object({
-    about: optionalText(2000).optional(),
+    about: factualText(2000).optional(),
     website: z
       .union([
         z.literal(''),

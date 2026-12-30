@@ -8,7 +8,7 @@ Flows from PRD parts 5–8, as they map onto the data model. Screens are built i
 2. Results are ordered by relevance, distance or name only. No paid placement.
 3. Profile shows: name, category, qualifications, registrations (authority + number), affiliations by branch,
    the derived verification label, **what was checked and when**, and the standard disclaimer.
-4. "Report incorrect information" creates an `information_reports` row (no login needed; rate limited).
+4. "Report incorrect information" opens `/report/` and creates a `privacy_requests` row (no login needed; rate limited); staff answer it on `/admin/requests/`.
 
 ## 2. Professional claims a profile
 

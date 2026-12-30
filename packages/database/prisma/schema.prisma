@@ -178,6 +178,12 @@ enum PrivacyRequestType {
   ERASURE
   WITHDRAW_CONSENT
   GRIEVANCE
+  /// Details on a listing are wrong.
+  LISTING_CORRECTION
+  /// The person or business listed asks for the listing to be taken down.
+  LISTING_REMOVAL
+  /// Unlawful, misleading or infringing content (IT Rules 2021, rule 3).
+  CONTENT_COMPLAINT
 }
 
 enum TicketStatus {
@@ -537,6 +543,7 @@ model Professional {
   recordSources      RecordSource[]
   slugRedirects      SlugRedirect[]
   informationReports InformationReport[]
+  privacyRequests    PrivacyRequest[]
   duplicatesLeft     DuplicateCandidate[]        @relation("DupLeftProfessional")
   duplicatesRight    DuplicateCandidate[]        @relation("DupRightProfessional")
   mergesSurvived     RecordMerge[]               @relation("MergeSurvivorProfessional")
@@ -714,6 +721,7 @@ model Institution {
   recordSources       RecordSource[]
   slugRedirects       SlugRedirect[]
   informationReports  InformationReport[]
+  privacyRequests     PrivacyRequest[]
   duplicatesLeft      DuplicateCandidate[]      @relation("DupLeftInstitution")
   duplicatesRight     DuplicateCandidate[]      @relation("DupRightInstitution")
   mergesSurvived      RecordMerge[]             @relation("MergeSurvivorInstitution")
@@ -1279,20 +1287,34 @@ model ConsentRecord {
   @@map("consent_records")
 }
 
+/// Everything sent through the public "Report or request" form: DPDP Act rights requests, listing
+/// corrections and removals, content complaints and grievances. Staff answer them by `dueAt`.
 model PrivacyRequest {
-  id          String             @id @default(uuid()) @db.Uuid
-  userId      String?            @map("user_id") @db.Uuid
-  email       String
-  type        PrivacyRequestType
-  status      ReviewStatus       @default(PENDING)
-  details     String?
-  dueAt       DateTime           @map("due_at") @db.Timestamptz(6)
-  resolvedAt  DateTime?          @map("resolved_at") @db.Timestamptz(6)
-  handledById String?            @map("handled_by_id") @db.Uuid
-  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
-  user        User?              @relation("PrivacyRequester", fields: [userId], references: [id], onDelete: SetNull)
-  handledBy   User?              @relation("PrivacyHandler", fields: [handledById], references: [id], onDelete: SetNull)
+  id             String             @id @default(uuid()) @db.Uuid
+  /// Quoted to the requester, e.g. DDM-REQ-7K3QX9AB.
+  reference      String?            @unique
+  /// Set when the form was sent while signed in.
+  userId         String?            @map("user_id") @db.Uuid
+  name           String?
+  email          String
+  phone          String?
+  /// Listing the request is about, if any.
+  professionalId String?            @map("professional_id") @db.Uuid
+  institutionId  String?            @map("institution_id") @db.Uuid
+  type           PrivacyRequestType
+  status         ReviewStatus       @default(PENDING)
+  details        String?
+  dueAt          DateTime           @map("due_at") @db.Timestamptz(6)
+  resolvedAt     DateTime?          @map("resolved_at") @db.Timestamptz(6)
+  handledById    String?            @map("handled_by_id") @db.Uuid
+  /// Staff's answer, emailed to the requester.
+  outcomeNote    String?            @map("outcome_note")
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  professional   Professional?      @relation(fields: [professionalId], references: [id], onDelete: SetNull)
+  institution    Institution?       @relation(fields: [institutionId], references: [id], onDelete: SetNull)
+  user           User?              @relation("PrivacyRequester", fields: [userId], references: [id], onDelete: SetNull)
+  handledBy      User?              @relation("PrivacyHandler", fields: [handledById], references: [id], onDelete: SetNull)
 
   @@index([status, dueAt])
   @@map("privacy_requests")

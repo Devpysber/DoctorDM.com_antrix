@@ -3,6 +3,23 @@
 All notable changes to DoctorDM 2.0 are recorded here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow milestones until the first release.
 
+## [Unreleased] — Legal compliance
+
+### Added
+
+- **`/report/`**: anyone can report a wrong listing, ask for their listing to be removed, report unlawful content, or ask to see, correct or delete their personal data or withdraw consent. They get a reference by email at once. "Report Incorrect Information" on every profile opens it for that listing (before, it only opened the contact page).
+- Staff queue `/admin/requests/` (`compliance.review`), most urgent first, with the answer emailed to the person. Staff can hide the listing a request is about, and show it again; until now there was no way to take a listing down. Staff are emailed about new requests at `MAIL_REPLY_TO`.
+- Text owners publish on their profile is refused if it claims to be the best, promises cures or results, offers discounts or mentions sex determination (`packages/validation/src/ad-claims.ts`).
+- `docs/incident-response.md`: what to do in a data breach, with the CERT-In and DPDP deadlines.
+- Migration `20261231090000_report_and_privacy_requests`.
+
+### Changed
+
+- Grievances are resolved in 7 days, not 15 (IT Rules amendment in force from 20 February 2026).
+- WhatsApp consent now says the details are shared with the listing, as already happens for claimed listings. All three contact forms confirm the sender is 18 or older.
+- Terms list prohibited content and say paid plans are a fixed fee, never per patient or enquiry. Privacy Notice now covers sales outreach, invitations, AI providers and processing outside India. Notice version `2026-12-31`.
+- The home page, Terms and Verification Policy say that unclaimed listings come from public online business listings. The home page said official registers, which was not true of the launch data.
+
 ## [Unreleased] — Refer-a-friend
 
 ### Added

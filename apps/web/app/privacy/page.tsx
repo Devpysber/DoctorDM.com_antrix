@@ -4,6 +4,7 @@ import { InfoPage } from '@/components/info-page';
 import {
   CONTACT_EMAIL,
   GRIEVANCE_ADDRESS,
+  GRIEVANCE_DAYS,
   GRIEVANCE_OFFICER,
   LEGAL_LAST_UPDATED,
   OPERATOR_NAME,
@@ -66,9 +67,10 @@ export default function PrivacyPage() {
       <p id="whatsapp">
         <strong>WhatsApp chat.</strong> Before the WhatsApp button opens a chat with DoctorDM, we
         ask for your name, mobile number, optionally your email, and what you need. We keep these as
-        a contact record, linked to the listing you were viewing, so our team can follow up. The
-        conversation itself happens in WhatsApp, under WhatsApp&rsquo;s own terms and privacy
-        policy.
+        a contact record, linked to the listing you were viewing, so our team can follow up. If you
+        were viewing a listing, its team can see your name, number and request once they have
+        claimed it. The conversation itself happens in WhatsApp, under WhatsApp&rsquo;s own terms
+        and privacy policy.
       </p>
       <p>
         <strong>Enquiries to listings.</strong> Some listings show an enquiry form. We collect your
@@ -77,11 +79,31 @@ export default function PrivacyPage() {
       </p>
       <p>
         <strong>Healthcare professionals and institutions.</strong> Listings contain professional
-        information that is already public or that the professional or institution gives us: name,
-        qualifications, registration number and council, specialties, practice addresses, timings
-        and contact numbers. To claim or create a listing we also collect the claimant&rsquo;s
-        contact details and verification documents (such as a registration certificate, degree or
-        proof of association with the practice).
+        information that is already public, including basic details from public online business
+        listings, or that the professional or institution gives us: name, qualifications,
+        registration number and council, specialties, practice addresses, timings and contact
+        numbers. To claim or create a listing we also collect the claimant&rsquo;s contact details
+        and verification documents (such as a registration certificate, degree or proof of
+        association with the practice).
+      </p>
+      <p id="outreach">
+        <strong>Contacting clinics, hospitals and doctors about their listing.</strong> Our team may
+        contact a listed business or professional, using its published contact details, about
+        claiming the listing or using DoctorDM. We keep a record of these contacts, the
+        listing&rsquo;s page views and how many people asked about it. To stop this, use the{' '}
+        <Link href="/unsubscribe/">unsubscribe page</Link> for email, tell the caller, or write to
+        us.
+      </p>
+      <p>
+        <strong>Invitations.</strong> If you invite others, we record visits to your link and who
+        signed up through it, so we can credit you. An invitation link sets a cookie for 30 days
+        that remembers who invited you. The monthly leaderboard shows members a short form of your
+        name, and you can hide it.
+      </p>
+      <p>
+        <strong>Reports and requests.</strong> When you use our{' '}
+        <Link href="/report/">report and request form</Link>, we use your name, contact details and
+        message only to handle that request and to show that we answered it.
       </p>
       <p>
         <strong>Messages to us.</strong> If you email us, we keep the message and your email address
@@ -108,13 +130,19 @@ export default function PrivacyPage() {
           Cookies.
         </li>
         <li>
+          <strong>AI service providers</strong>, if we use one to help our sales team decide which
+          listings to contact. It receives listing names, cities and totals such as page views,
+          never the names, numbers or messages of people who contacted a listing.
+        </li>
+        <li>
           <strong>Authorities</strong>, when Indian law requires it.
         </li>
       </ul>
       <p>
         Verification documents are kept in private storage, opened only by authorised staff after a
-        permission check, and are never shown publicly or to search engines. Requests and enquiries
-        never change how listings are ordered in search.
+        permission check, and are never shown publicly or to search engines. Some of these providers
+        may process data outside India, as Indian law allows. Requests and enquiries never change
+        how listings are ordered in search.
       </p>
 
       <h2 id="cookies">3. Cookies</h2>
@@ -166,16 +194,19 @@ export default function PrivacyPage() {
         <li>resolve a grievance about how we handle your data.</li>
       </ul>
       <p>
-        Write to {mail} from the email address or with the mobile number you used with us, and say
-        what you are asking for. We may ask you to confirm your identity. You can change your login
-        email from your <Link href="/account/">account page</Link> and stop marketing email with the
-        unsubscribe link in any such email.
+        The quickest way is our <Link href="/report/">report and request form</Link>; no account is
+        needed, and you get a reference by email. You can also write to {mail} from the email
+        address or with the mobile number you used with us, and say what you are asking for. We may
+        ask you to confirm your identity. You can change your login email from your{' '}
+        <Link href="/account/">account page</Link> and stop marketing email with the unsubscribe
+        link in any such email.
       </p>
       <p>
         <strong>Listed professionals and institutions</strong> can correct their information by
-        claiming their listing, or by writing to us. We do not remove factual registration
-        information that comes from official public registers, but we will correct it if it is
-        wrong.
+        claiming their listing, or with the <Link href="/report/">report and request form</Link>.
+        The person or business listed can also ask us to remove an unclaimed listing. We do not
+        remove factual registration information that comes from official public registers, but we
+        will correct it if it is wrong.
       </p>
 
       <h2 id="security">6. Security</h2>
@@ -196,10 +227,9 @@ export default function PrivacyPage() {
       <h2 id="grievances">8. Grievance Officer and contact</h2>
       <p>
         For any privacy question, request or complaint, contact our Grievance Officer,{' '}
-        {GRIEVANCE_OFFICER}, at {mail}
-        or by post at {GRIEVANCE_ADDRESS}. We acknowledge complaints within 24 hours and aim to
-        resolve them within 15 days. If you are not satisfied with our answer, you may complain to
-        the Data Protection Board of India.
+        {GRIEVANCE_OFFICER}, at {mail} or by post at {GRIEVANCE_ADDRESS}. We acknowledge complaints
+        within 24 hours and resolve them within {GRIEVANCE_DAYS} days. If you are not satisfied with
+        our answer, you may complain to the Data Protection Board of India.
       </p>
 
       <h2 id="changes">9. Changes to this notice</h2>

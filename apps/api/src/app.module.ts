@@ -17,6 +17,7 @@ import { SalesModule } from './sales/sales.module';
 import { SeoModule } from './seo/seo.module';
 import { OccasionsModule } from './occasions/occasions.module';
 import { ReferralsModule } from './referrals/referrals.module';
+import { RequestsModule } from './requests/requests.module';
 import { SmsModule } from './sms/sms.module';
 
 @Module({
@@ -42,6 +43,7 @@ import { SmsModule } from './sms/sms.module';
     SalesModule,
     OccasionsModule,
     ReferralsModule,
+    RequestsModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },

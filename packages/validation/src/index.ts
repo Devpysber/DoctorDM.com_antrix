@@ -5,3 +5,5 @@ export * from './seo';
 export * from './sales';
 export * from './occasions';
 export * from './referrals';
+export * from './ad-claims';
+export * from './compliance';

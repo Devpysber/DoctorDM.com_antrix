@@ -10,7 +10,7 @@ export default function AboutDoctordmPage() {
   return (
     <InfoPage
       title="About DoctorDM"
-      intro="A trusted digital infrastructure for healthcare discovery and professional information."
+      intro="Healthcare discovery and professional information for India."
     >
       <p>
         DoctorDM helps people find accurate information about healthcare professionals, clinics and

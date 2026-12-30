@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { PageHeader } from '@/components/page-header';
-import { CONTACT_EMAIL, GRIEVANCE_ADDRESS, GRIEVANCE_OFFICER } from '@/lib/legal';
+import { CONTACT_EMAIL, GRIEVANCE_ADDRESS, GRIEVANCE_DAYS, GRIEVANCE_OFFICER } from '@/lib/legal';
 
 export const metadata: Metadata = {
   title: 'Contact DoctorDM',
@@ -54,10 +54,11 @@ export default function ContactPage() {
           title="Report wrong information on a listing"
         >
           <p>
-            Email us the link to the page and what needs to change.{' '}
-            <a className={link} href={mailto('Correction to a listing')}>
-              Report a correction
-            </a>
+            Tell us what needs to change, or ask for your own listing to be removed. No account
+            needed.{' '}
+            <Link className={link} href="/report/?type=LISTING_CORRECTION">
+              Report a problem
+            </Link>
           </p>
         </Row>
         <Row
@@ -91,13 +92,16 @@ export default function ContactPage() {
         </Row>
         <Row icon={<ShieldAlert className="h-5 w-5" />} title="Privacy requests and grievances">
           <p>
-            To see, correct or delete your personal data, or to raise a complaint, write to our
-            Grievance Officer, {GRIEVANCE_OFFICER}, at{' '}
+            To see, correct or delete your personal data, or to raise a complaint, use the{' '}
+            <Link className={link} href="/report/">
+              request form
+            </Link>{' '}
+            or write to our Grievance Officer, {GRIEVANCE_OFFICER}, at{' '}
             <a className={link} href={mailto('Privacy request / grievance')}>
               {CONTACT_EMAIL}
             </a>{' '}
-            (post: {GRIEVANCE_ADDRESS}). We acknowledge within 24 hours and aim to resolve within 15
-            days. See our{' '}
+            (post: {GRIEVANCE_ADDRESS}). We acknowledge within 24 hours and resolve within{' '}
+            {GRIEVANCE_DAYS} days. See our{' '}
             <Link className={link} href="/privacy/">
               Privacy Notice
             </Link>{' '}
