@@ -140,8 +140,8 @@ export function EnquiryForm({
               onChange={(e) => setConsent(e.target.checked)}
             />
             <span>
-              I agree that DoctorDM staff may read this enquiry and pass my name and contact details
-              to {name}. See the{' '}
+              I am 18 or older and I agree that DoctorDM staff may read this enquiry and pass my
+              name and contact details to {name}. See the{' '}
               <Link href="/privacy/" className="underline">
                 privacy policy
               </Link>

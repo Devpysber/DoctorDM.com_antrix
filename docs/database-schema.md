@@ -122,6 +122,9 @@ These are hand-written in the first migration and covered by `packages/database/
   reference list. Public city lists leave it out until a listing there is live.
 - Sign-up writes three `consent_records` rows (`terms_of_use`, `account_privacy_notice`, `age_18_or_over`) with
   the notice version (`LEGAL_NOTICE_VERSION` in `packages/validation`) and IP, as DPDP Act 2023 evidence.
+- `privacy_requests` holds everything sent through `/report/`: DPDP rights requests plus `LISTING_CORRECTION`,
+  `LISTING_REMOVAL` and `CONTENT_COMPLAINT`, with a public `reference`, at most one listing (CHECK), a `due_at`
+  (7 days, 36 hours for content complaints) and the `outcome_note` emailed to the requester. `information_reports` is unused.
 
 ### New-listing applications and online consultation (migrations `20261208200000`, `20261208201000`)
 

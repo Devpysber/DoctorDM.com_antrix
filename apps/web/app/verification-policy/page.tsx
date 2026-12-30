@@ -42,6 +42,13 @@ export default function VerificationPolicyPage() {
           period.
         </li>
       </ul>
+      <h2>Where unclaimed listings come from</h2>
+      <p>
+        Most clinic and hospital listings start from public online business listings: name, address,
+        phone and website. Until the owner claims the listing, DoctorDM has not checked these
+        details, and the listing says so. The name is shown as the business uses it: words such as
+        &ldquo;best&rdquo; in a name are the business&rsquo;s own and are not DoctorDM&rsquo;s view.
+      </p>
       <h2>What verification is not</h2>
       <p>
         Verification is not an endorsement of clinical competence, medical outcomes or treatment

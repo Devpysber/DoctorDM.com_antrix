@@ -33,7 +33,15 @@ export function Disclaimer() {
   );
 }
 
-export function ReportIncorrect({ subject }: { subject: string }) {
+export function ReportIncorrect({
+  subject,
+  kind,
+  slug,
+}: {
+  subject: string;
+  kind: 'professional' | 'institution';
+  slug: string;
+}) {
   return (
     <Card className="p-6">
       <h2 className="flex items-center gap-2 text-base font-semibold">
@@ -41,10 +49,12 @@ export function ReportIncorrect({ subject }: { subject: string }) {
       </h2>
       <p className="mt-2 text-sm text-muted-foreground">
         Tell us if any information about {subject} is incorrect or out of date. Every report is
-        reviewed.
+        reviewed. If this is your listing, you can also ask for it to be removed.
       </p>
       <Button variant="outline" className="mt-4 w-full" asChild>
-        <Link href="/contact/?topic=report">Report Incorrect Information</Link>
+        <Link href={`/report/?${kind}=${slug}`} rel="nofollow">
+          Report Incorrect Information
+        </Link>
       </Button>
     </Card>
   );

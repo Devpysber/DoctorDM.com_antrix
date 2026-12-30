@@ -258,8 +258,8 @@ function CallbackDialog({ subjectType, slug, name, onClose }: Props & { onClose:
                 onChange={(e) => setConsent(e.target.checked)}
               />
               <span>
-                I agree that DoctorDM may share my name, number and request with {name}, and that
-                DoctorDM or {name} may call me about it. See the{' '}
+                I am 18 or older and I agree that DoctorDM may share my name, number and request
+                with {name}, and that DoctorDM or {name} may call me about it. See the{' '}
                 <Link href="/privacy/#callback-requests" className="underline">
                   privacy policy
                 </Link>

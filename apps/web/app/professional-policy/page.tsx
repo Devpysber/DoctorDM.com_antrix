@@ -35,6 +35,13 @@ export default function ProfessionalPolicyPage() {
           practitioners, patient testimonials presented as medical evidence, or anything else your
           professional council or Indian advertising law does not allow.
         </li>
+        <li>
+          It must not use words such as &ldquo;best&rdquo; or &ldquo;No. 1&rdquo;, offer discounts
+          or free treatment, or mention determining or selecting the sex of a baby. The dashboard
+          refuses obvious cases, and we may remove others. The National Medical Commission&rsquo;s
+          Guidelines on Ethical Advertising and Public Communication (October 2026) apply to doctors
+          and hospitals wherever they publish.
+        </li>
         <li>Photos must be of you or your premises and must not show patients.</li>
       </ul>
 
@@ -64,7 +71,7 @@ export default function ProfessionalPolicyPage() {
         Search results are ordered by relevance, distance, exact match or name. DoctorDM does not
         offer paid rankings, sponsored placement, subscription-based boosts or patient referral
         commissions. Optional paid tools, such as an enquiry form, never change where a profile
-        appears or its verification status.
+        appears or its verification status, and are never charged per patient or per enquiry.
       </p>
 
       <h2>4. Patient contact</h2>

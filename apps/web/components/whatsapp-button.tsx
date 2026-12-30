@@ -272,7 +272,8 @@ function WhatsAppDialog({
                 className="mt-1"
               />
               <span>
-                DoctorDM may save my name and number and contact me about this request (
+                I am 18 or older and I agree that DoctorDM may save my details
+                {name ? `, share them with ${name},` : ''} and contact me about this request (
                 <Link href="/privacy/" className="text-primary underline">
                   privacy notice
                 </Link>

@@ -7,5 +7,10 @@ export const CONTACT_EMAIL = 'info@doctordm.com';
  */
 export const GRIEVANCE_OFFICER = 'Radha Shah';
 export const GRIEVANCE_ADDRESS = 'Psyber Technologies, Mumbai, Maharashtra, India';
+/**
+ * IT Rules 2021 rule 3(2)(a): acknowledge in 24 hours, resolve in seven days (fifteen until the
+ * amendment in force from 20 February 2026). Within the DPDP and consumer e-commerce limits too.
+ */
+export const GRIEVANCE_DAYS = 7;
 /** Change this whenever the Terms or Privacy Notice change. */
-export const LEGAL_LAST_UPDATED = '19 December 2026';
+export const LEGAL_LAST_UPDATED = '31 December 2026';

@@ -39,7 +39,7 @@ export default async function ClaimInstitutionPage({
             <p className="mt-2 text-sm text-muted-foreground">
               If you believe this is wrong,{' '}
               <Link
-                href="/contact/?topic=claim-dispute"
+                href="/report/?type=GRIEVANCE"
                 className="font-semibold text-primary hover:underline"
               >
                 contact us

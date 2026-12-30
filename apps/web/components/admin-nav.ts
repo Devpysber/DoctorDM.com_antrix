@@ -11,6 +11,7 @@ import {
   Inbox,
   PhoneCall,
   PartyPopper,
+  Scale,
   ShieldCheck,
   Upload,
   type LucideIcon,
@@ -120,6 +121,12 @@ export const ADMIN_NAV: { title: string; items: AdminNavItem[] }[] = [
         label: 'Enquiries',
         icon: Inbox,
         permission: 'enquiries.review',
+      },
+      {
+        href: '/admin/requests/',
+        label: 'Reports & privacy',
+        icon: Scale,
+        permission: 'compliance.review',
       },
       {
         href: '/admin/upgrade-requests/',
